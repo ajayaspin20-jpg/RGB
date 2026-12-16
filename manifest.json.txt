@@ -1,0 +1,17 @@
+{
+  "background_color": "#ffffff",
+  "description": "Design, preview and control WLED light installations with live procedural effects and audio reactivity.",
+  "dir": "ltr",
+  "display": "standalone",
+  "name": "Npza - RGB",
+  "orientation": "any",
+  "scope": "/",
+  "short_name": "RGB",
+  "start_url": "/",
+  "theme_color": "#07050f",
+  "id": "Nipzaa",
+  "categories": [
+    "graphics &amp; design",
+    "utilities"
+  ]
+}
