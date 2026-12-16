@@ -1,0 +1,2916 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#07050f" />
+  <meta name="description" content="Design, preview and control WLED light installations with live procedural effects and audio reactivity." />
+  <title>RGB STUDIO // Universal WLED Controller</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@600;700;800&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            display: ['Syne', 'Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            obsidian: {
+              950: '#090a0f',
+              900: '#0f1219',
+              850: '#141822',
+              800: '#1a1f2c',
+              700: '#252c3d',
+              600: '#333c52',
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    *, *::before, *::after {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      background-color: #090a0f;
+      color: #f8fafc;
+      overflow-x: hidden;
+    }
+
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      background: transparent;
+      cursor: pointer;
+    }
+
+    input[type="range"]::-webkit-slider-runnable-track {
+      height: 6px;
+      border-radius: 999px;
+      background: #252c3d;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #f8fafc;
+      border: 2.5px solid #a855f7;
+      box-shadow: 0 0 12px rgba(168, 85, 247, 0.55);
+      margin-top: -6px;
+      transition: transform 0.12s ease, box-shadow 0.12s ease;
+    }
+
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.12);
+      box-shadow: 0 0 16px rgba(168, 85, 247, 0.85);
+    }
+
+    input[type="color"] {
+      -webkit-appearance: none;
+      border: none;
+      padding: 0;
+      background: none;
+      cursor: pointer;
+    }
+
+    input[type="color"]::-webkit-color-swatch-wrapper {
+      padding: 0;
+    }
+
+    input[type="color"]::-webkit-color-swatch {
+      border: 1.5px solid rgba(255, 255, 255, 0.22);
+      border-radius: 10px;
+    }
+
+    .hw-btn {
+      background: linear-gradient(180deg, #1f2535 0%, #131722 100%);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 4px 14px rgba(0, 0, 0, 0.55);
+      transition: transform 0.1s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .hw-btn:active {
+      transform: translateY(2px) scale(0.985);
+      box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.7), 0 1px 4px rgba(0, 0, 0, 0.5);
+    }
+
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+
+    /* ================= UPGRADE LAYER: pro polish + psychedelic mode ================= */
+    :root { --pink:#ff2bd6; --violet:#7c3aed; --cyan:#22d3ee; --lime:#a3e635; --amber:#fbbf24; --mx:50vw; --my:30vh; }
+    @property --a { syntax:'<angle>'; inherits:false; initial-value:0deg; }
+    html { scroll-behavior:smooth; }
+    body { background-color:#07050f; padding-bottom:max(2.5rem, env(safe-area-inset-bottom)); }
+    ::selection { background:rgba(255,43,214,.45); color:#fff; }
+    .font-mono { font-variant-numeric:tabular-nums; }
+    :focus-visible { outline:2px solid var(--cyan); outline-offset:2px; border-radius:8px; }
+
+    /* Living background */
+    .psy-aurora { position:fixed; inset:0; z-index:-2; pointer-events:none; overflow:hidden;
+      background:
+        radial-gradient(60vmax 50vmax at 15% 10%, rgba(255,43,214,.30), transparent 60%),
+        radial-gradient(55vmax 45vmax at 90% 25%, rgba(34,211,238,.24), transparent 60%),
+        radial-gradient(60vmax 50vmax at 50% 105%, rgba(124,58,237,.34), transparent 60%),
+        radial-gradient(35vmax 30vmax at 80% 85%, rgba(163,230,53,.12), transparent 60%);
+      background-size:140% 140%; animation:auroraDrift 28s ease-in-out infinite alternate, auroraHue 60s linear infinite; }
+    .psy-aurora::after { content:""; position:absolute; inset:0;
+      background:radial-gradient(420px circle at var(--mx) var(--my), rgba(255,255,255,.07), transparent 65%); }
+    .psy-grain { position:fixed; inset:0; z-index:-1; pointer-events:none; opacity:.07; mix-blend-mode:overlay;
+      background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>"); }
+    @keyframes auroraDrift { from { background-position:0% 0%; } to { background-position:100% 100%; } }
+    @keyframes auroraHue { to { filter:hue-rotate(360deg); } }
+    @keyframes borderSpin { to { --a:360deg; } }
+    @keyframes titleFlow { to { background-position:300% 0; } }
+
+    /* Glass cards with iridescent rotating edge */
+    [class*="bg-obsidian-850/90"] { position:relative; background-color:rgba(14,10,28,.72) !important;
+      border-color:rgba(255,255,255,.07) !important; box-shadow:0 18px 50px -20px rgba(0,0,0,.8), 0 0 40px -22px var(--pink) !important; }
+    [class*="bg-obsidian-850/90"]::before { content:""; position:absolute; inset:0; border-radius:inherit; padding:1px; pointer-events:none;
+      background:conic-gradient(from var(--a), var(--pink), var(--violet), var(--cyan), var(--lime), var(--amber), var(--pink));
+      -webkit-mask:linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite:xor;
+      mask:linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); opacity:.5; animation:borderSpin 14s linear infinite; }
+    .bg-obsidian-900 { background-color:rgba(7,5,15,.62) !important; }
+
+    /* Brand type */
+    #headerMainTitle, h2.text-2xl, h2.sm\:text-3xl { font-family:'Syne','Inter',sans-serif; letter-spacing:-.01em; }
+    #headerMainTitle { background:linear-gradient(90deg,#fff,var(--pink),var(--cyan),var(--lime),#fff); background-size:300% 100%;
+      -webkit-background-clip:text; background-clip:text; color:transparent; animation:titleFlow 9s linear infinite; }
+
+    /* Controls */
+    button.bg-violet-600 { background-image:linear-gradient(110deg,#7c3aed,#d946ef,#06b6d4); background-size:220% 100%;
+      background-position:0 0; transition:background-position .5s ease, box-shadow .2s ease, transform .1s ease; }
+    button.bg-violet-600:hover { background-position:100% 0; box-shadow:0 0 24px -4px rgba(217,70,239,.7); }
+    button:active { transform:scale(.98); }
+    input[type="range"]::-webkit-slider-runnable-track { height:7px; background:linear-gradient(90deg,var(--pink),var(--violet),var(--cyan),var(--lime)); opacity:.85; }
+    input[type="range"]::-moz-range-track { height:7px; border-radius:999px; background:linear-gradient(90deg,var(--pink),var(--violet),var(--cyan),var(--lime)); }
+    input[type="range"]::-webkit-slider-thumb { border-color:var(--pink); box-shadow:0 0 14px var(--pink); margin-top:-5.5px; }
+    input[type="range"]::-moz-range-thumb { width:15px; height:15px; border-radius:50%; background:#f8fafc; border:2.5px solid var(--pink); box-shadow:0 0 14px var(--pink); }
+    main .aspect-square { box-shadow:0 0 70px -12px rgba(255,43,214,.5), 0 0 130px -30px rgba(34,211,238,.45), inset 0 0 30px rgba(0,0,0,.6); }
+    .sticky.top-0 { background-color:rgba(7,5,15,.72) !important; padding-top:env(safe-area-inset-top); }
+    #tripToggleBtn[aria-pressed="true"] { border-color:rgba(255,43,214,.55); color:#ffd6f7; box-shadow:0 0 18px -4px rgba(255,43,214,.6); }
+
+    /* Calm mode + reduced motion = clean pro look */
+    html.calm .psy-aurora { animation:none; opacity:.35; }
+    html.calm .psy-grain { display:none; }
+    html.calm [class*="bg-obsidian-850/90"]::before { animation:none; opacity:.18; }
+    html.calm #headerMainTitle { animation:none; }
+    @media (prefers-reduced-motion: reduce) {
+      .psy-aurora, [class*="bg-obsidian-850/90"]::before, #headerMainTitle { animation:none !important; }
+      html { scroll-behavior:auto; }
+    }
+
+    /* ---- Performance pass: no full-screen animated filters, no live blur over the canvas ---- */
+    .psy-aurora { animation:none !important; }
+    .psy-aurora::after, .psy-grain { display:none !important; }
+    [class*="bg-obsidian-850/90"]::before { animation:none !important; }
+    *[class*="backdrop-blur"] { -webkit-backdrop-filter:none !important; backdrop-filter:none !important; }
+    .sticky.top-0 { padding-top:0 !important; background-color:rgba(7,5,15,.96) !important; }
+    #headerMainTitle { animation:none !important; background:linear-gradient(90deg,#fff 0%,#ff7bea 45%,#67e8f9 100%);
+      -webkit-background-clip:text; background-clip:text; color:transparent; line-height:1.25 !important; padding-bottom:.1em; }
+    main .aspect-square { box-shadow:0 0 40px -10px rgba(255,43,214,.45), inset 0 0 24px rgba(0,0,0,.6); }
+  </style>
+</head>
+<body class="min-h-screen font-sans antialiased flex flex-col justify-between pb-10">
+  <div class="psy-aurora" aria-hidden="true"></div>
+  <div class="psy-grain" aria-hidden="true"></div>
+  <noscript><p style="padding:2rem;text-align:center">RGB Studio needs JavaScript to run.</p></noscript>
+
+  <!-- ======================================================================= -->
+  <!-- STICKY TOP HEADER & CONDITIONAL 5-PAGE STUDIO NAVIGATION BAR            -->
+  <!-- ======================================================================= -->
+  <div class="sticky top-0 z-40 bg-obsidian-950/90 backdrop-blur-xl border-b border-obsidian-700/80 shadow-xl shadow-black/40">
+    <header class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      
+      <!-- Brand Identity + Active Device Status Pill -->
+      <div class="flex items-center gap-3 min-w-0">
+        <button id="hubSwitcherBtn" onclick="openHubView()" title="Back to All Devices"
+          class="hidden inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-obsidian-850 hover:bg-obsidian-800 border border-obsidian-700 text-xs font-mono text-slate-200 transition-colors shrink-0">
+          <span>← All Devices</span>
+        </button>
+
+        <button onclick="openHubView()" title="Return to Universal WLED Hub"
+          class="w-10 h-10 rounded-xl bg-gradient-to-br from-violet-500 via-cyan-400 to-amber-400 p-[1px] shadow-lg shadow-violet-500/20 shrink-0 hover:scale-105 transition-transform">
+          <div class="w-full h-full bg-obsidian-950 rounded-[11px] flex items-center justify-center">
+            <svg class="w-5 h-5 text-violet-300" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09zM18.259 8.715L18 9.75l-.259-1.035a3.375 3.375 0 00-2.455-2.456L14.25 6l1.036-.259a3.375 3.375 0 002.455-2.456L18 2.25l.259 1.035a3.375 3.375 0 002.456 2.456L21.75 6l-1.035.259a3.375 3.375 0 00-2.456 2.456z" />
+            </svg>
+          </div>
+        </button>
+
+        <div class="min-w-0">
+          <div class="flex items-center gap-2 flex-wrap">
+            <h1 id="headerMainTitle" class="font-extrabold tracking-tight text-base sm:text-lg text-white leading-none truncate">RGB STUDIO</h1>
+            <span id="headerSubtitlePill" class="hidden sm:inline-block text-[10px] font-mono px-2.5 py-0.5 rounded-full bg-obsidian-850 text-cyan-300 border border-obsidian-700 truncate">
+              UNIVERSAL WLED CONTROLLER
+            </span>
+          </div>
+          <div id="headerTelemetryRow" class="hidden flex items-center gap-2 mt-1 flex-wrap">
+            <span id="headerConnBadge" role="status" aria-live="polite" class="inline-flex items-center gap-1.5 text-[11px] font-mono text-amber-300">
+              <span id="headerConnDot" class="w-2 h-2 rounded-full bg-amber-400"></span>
+              <span id="headerConnText">Offline / Sim Mode</span>
+            </span>
+            <span class="text-slate-600 text-xs">•</span>
+            <span id="headerAmpBadge" class="text-[11px] font-mono text-emerald-400 font-semibold">38.4W · 7.6A / 12.0A MAX</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right Header Controls -->
+      <div class="flex items-center gap-2 shrink-0">
+        <button id="tripToggleBtn" type="button" aria-pressed="true" title="Toggle psychedelic visuals"
+          class="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-obsidian-850 border border-obsidian-700 text-xs font-mono text-slate-300 transition-all">
+          <span aria-hidden="true">✺</span><span class="hidden sm:inline">Trip: On</span>
+        </button>
+        <button id="masterPowerBtn" onclick="toggleMasterPower()"
+          class="hidden inline-flex items-center gap-2 px-4 py-2 rounded-xl font-mono text-xs font-bold tracking-wider border transition-all bg-emerald-500/20 text-emerald-300 border-emerald-500/40 hover:bg-emerald-500/30 shadow-lg shadow-emerald-500/10">
+          <span id="masterPowerIndicator" class="w-2.5 h-2.5 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]"></span>
+          <span id="masterPowerLabel">POWER: ON</span>
+        </button>
+
+        <button id="hubAddTopBtn" onclick="openAddModal()"
+          class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-xs font-bold transition-colors shadow-lg shadow-violet-600/20">
+          <span class="sm:hidden">+ Add</span><span class="hidden sm:inline">+ Add Installation</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Top Horizontal 5-Page Workspace Navigation Bar (Visible Inside Any Selected Device) -->
+    <nav id="studioSubNav" class="hidden border-t border-obsidian-800/90 bg-obsidian-900/75" aria-label="RGB Studio Pages">
+      <div class="max-w-7xl mx-auto px-4 py-2 overflow-x-auto no-scrollbar">
+        <div class="grid grid-cols-6 min-w-[650px] sm:min-w-0 bg-obsidian-950/90 border border-obsidian-700/80 rounded-xl p-1 gap-1">
+          <button onclick="switchPage('live')" data-nav="live"
+            class="nav-btn py-2 px-3 rounded-lg text-xs font-semibold transition-all bg-violet-600 text-white shadow text-center whitespace-nowrap">
+            Studio Live
+          </button>
+          <button onclick="switchPage('moods')" data-nav="moods"
+            class="nav-btn py-2 px-3 rounded-lg text-xs font-semibold transition-all text-slate-400 hover:text-white text-center whitespace-nowrap">
+            Moods &amp; Scenes
+          </button>
+          <button onclick="switchPage('fx')" data-nav="fx"
+            class="nav-btn py-2 px-3 rounded-lg text-xs font-semibold transition-all text-slate-400 hover:text-white text-center whitespace-nowrap">
+            Color &amp; Flow FX
+          </button>
+          <button onclick="switchPage('pixel')" data-nav="pixel"
+            class="nav-btn py-2 px-3 rounded-lg text-xs font-semibold transition-all text-slate-400 hover:text-white text-center whitespace-nowrap">
+            Pixel Draw &amp; Mask
+          </button>
+          <button onclick="switchPage('audio')" data-nav="audio"
+            class="nav-btn py-2 px-3 rounded-lg text-xs font-semibold transition-all text-slate-400 hover:text-white text-center whitespace-nowrap">
+            Audio &amp; Reactive
+          </button>
+          <button onclick="switchPage('hardware')" data-nav="hardware"
+            class="nav-btn py-2 px-3 rounded-lg text-xs font-semibold transition-all text-slate-400 hover:text-white text-center whitespace-nowrap">
+            Hardware &amp; WLED Sync
+          </button>
+        </div>
+      </div>
+    </nav>
+  </div>
+
+  <!-- ======================================================================= -->
+  <!-- VIEW A: DEVICE SELECTION HUB (LANDING / HOME GALLERY)                   -->
+  <!-- ======================================================================= -->
+  <section id="deviceHubView" class="max-w-7xl mx-auto w-full px-4 pt-7 space-y-6">
+    <div class="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-obsidian-800 pb-5">
+      <div>
+        <div class="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-violet-500/15 border border-violet-500/30 text-[11px] font-mono text-violet-300 mb-2.5">
+          UNIVERSAL WLED CONTROLLER • READY FOR HARDWARE PAIRING
+        </div>
+        <h2 class="text-2xl sm:text-3xl font-extrabold tracking-tight text-white">
+          Select Installation // RGB STUDIO
+        </h2>
+        <p class="text-xs sm:text-sm text-slate-400 mt-1 max-w-2xl">
+          All controllers start unconfigured in safe Offline / Simulation Mode. Pick an installation below to design scenes and test layouts now, then enter your GLEDOPTO WLED IP address once powered up.
+        </p>
+      </div>
+
+      <div class="flex items-center gap-3 text-xs font-mono text-slate-400">
+        <span class="inline-flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-cyan-400"></span> 60FPS Live Preview</span>
+        <span>•</span>
+        <span class="inline-flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-amber-400"></span> Blank IP / Safe Offline</span>
+      </div>
+    </div>
+
+    <!-- Responsive Device Cards Grid -->
+    <div id="deviceCardsGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+      <!-- Populated dynamically via JS -->
+    </div>
+  </section>
+
+  <!-- ======================================================================= -->
+  <!-- VIEW B: ACTIVE DEVICE 5-PAGE STUDIO WORKSPACE                           -->
+  <!-- ======================================================================= -->
+  <main id="studioWorkspaceView" class="hidden max-w-7xl mx-auto w-full px-4 pt-5 grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+
+    <!-- PERSISTENT LIVE SCULPTURE PREVIEW COLUMN (5 cols on desktop) -->
+    <aside class="lg:col-span-5 lg:sticky lg:top-32 flex flex-col gap-4">
+      <div class="bg-obsidian-850/90 backdrop-blur-md border border-obsidian-700/80 rounded-2xl p-4 shadow-2xl">
+        <div class="flex items-center justify-between mb-3 gap-2">
+          <div class="min-w-0">
+            <h2 id="previewTitle" class="text-xs font-mono font-bold uppercase tracking-wider text-slate-200 truncate">450×450mm Faux Fur Wall Cloud</h2>
+            <p id="previewSubtitle" class="text-[11px] text-slate-400 truncate">768 brick-offset front fur + 94 rear halo</p>
+          </div>
+          <button id="toggleGridOverlayBtn" onclick="toggleLedGridOverlay()"
+            class="px-2.5 py-1.5 rounded-lg text-[11px] font-mono bg-obsidian-800 hover:bg-obsidian-700 text-slate-300 border border-obsidian-700 transition-colors shrink-0">
+            Show LEDs: OFF
+          </button>
+        </div>
+
+        <!-- Square Sculpture Canvas Viewport -->
+        <div class="relative w-full aspect-square max-w-[440px] mx-auto rounded-2xl overflow-hidden bg-[#06070a] border border-obsidian-700/90 shadow-inner">
+          <canvas id="mainSculptureCanvas" class="w-full h-full block"></canvas>
+
+          <!-- Floating HUD Badges -->
+          <div class="absolute top-3 left-3 right-3 flex items-center justify-between gap-2 pointer-events-none">
+            <span id="previewScenePill" class="px-2.5 py-1 rounded-lg bg-black/75 backdrop-blur-md border border-white/10 text-[11px] font-mono text-violet-300 truncate">
+              SCENE: WARM AMBER / VIOLET SWIRL
+            </span>
+            <span id="previewFpsPill" class="px-2 py-1 rounded-lg bg-black/75 backdrop-blur-md border border-white/10 text-[10px] font-mono text-slate-300 shrink-0">
+              60 FPS · 862 PX
+            </span>
+          </div>
+          <div class="absolute bottom-3 left-3 right-3 flex items-center justify-between pointer-events-none">
+            <span id="previewModePill" class="px-2.5 py-0.5 rounded bg-black/75 backdrop-blur-md border border-white/10 text-[10px] font-mono text-slate-300">
+              FX: SILK SWIRL
+            </span>
+            <span id="previewDrawPill" class="px-2.5 py-0.5 rounded bg-black/75 backdrop-blur-md border border-white/10 text-[10px] font-mono text-emerald-400">
+              7.6A · 38.4W
+            </span>
+          </div>
+        </div>
+
+        <!-- Quick Zone Toggle Cards Below Canvas -->
+        <div id="quickZonesStrip" class="grid grid-cols-2 gap-2.5 mt-3.5">
+          <!-- Populated dynamically via JS -->
+        </div>
+      </div>
+    </aside>
+
+    <!-- DYNAMIC 5-PAGE WORKSPACE COLUMN (7 cols on desktop) -->
+    <div class="lg:col-span-7 flex flex-col gap-5">
+
+      <!-- =================================================================== -->
+      <!-- PAGE 1: STUDIO LIVE                                                 -->
+      <!-- =================================================================== -->
+      <section id="page-live" class="studio-page space-y-5">
+        
+        <div class="bg-obsidian-850/90 backdrop-blur-md border border-obsidian-700/80 rounded-2xl p-5 shadow-xl space-y-5">
+          <div class="flex items-center justify-between border-b border-obsidian-800 pb-3">
+            <div>
+              <h2 class="text-sm font-bold text-white">Studio Live Controls</h2>
+              <p class="text-xs text-slate-400">Real-time master output, motion speed &amp; 3-stop harmonic palette</p>
+            </div>
+            <span id="liveTopologyBadge" class="text-xs font-mono px-2.5 py-1 rounded-lg bg-obsidian-900 text-cyan-300 border border-obsidian-700">GPIO 16 • 862 LEDs</span>
+          </div>
+
+          <div>
+            <div class="flex justify-between items-center text-xs font-mono mb-1.5">
+              <span class="text-slate-300 font-semibold">MASTER BRIGHTNESS</span>
+              <span id="liveMasterBriVal" class="text-white font-bold">210 / 255 (82%)</span>
+            </div>
+            <input id="liveMasterBriSlider" type="range" min="0" max="255" value="210" oninput="setMasterBri(Number(this.value))" />
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div class="bg-obsidian-900 border border-obsidian-700/70 rounded-xl p-3.5">
+              <div class="flex justify-between text-xs font-mono mb-1.5">
+                <span class="text-slate-400">FLOW SPEED</span>
+                <span id="liveSpeedVal" class="text-violet-300 font-bold">120</span>
+              </div>
+              <input id="liveSpeedSlider" type="range" min="0" max="255" value="120" oninput="setSpeed(Number(this.value))" />
+            </div>
+
+            <div class="bg-obsidian-900 border border-obsidian-700/70 rounded-xl p-3.5">
+              <div class="flex justify-between text-xs font-mono mb-1.5">
+                <span class="text-slate-400">WAVE INTENSITY</span>
+                <span id="liveIntensityVal" class="text-cyan-300 font-bold">165</span>
+              </div>
+              <input id="liveIntensitySlider" type="range" min="0" max="255" value="165" oninput="setIntensity(Number(this.value))" />
+            </div>
+          </div>
+
+          <div>
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-xs font-mono uppercase text-slate-400">3-Stop Color Palette</span>
+              <button onclick="randomizePalette()"
+                class="px-2.5 py-1 rounded-lg bg-violet-500/15 hover:bg-violet-500/25 border border-violet-500/30 text-xs font-mono text-violet-300 transition-colors">
+                Harmonic Shuffle
+              </button>
+            </div>
+            <div class="grid grid-cols-3 gap-3">
+              <label class="flex items-center justify-between bg-obsidian-900 border border-obsidian-700 rounded-xl p-3 cursor-pointer hover:border-slate-500 transition-colors">
+                <div>
+                  <div class="text-xs font-semibold text-white">Primary</div>
+                  <div id="hexLabel0" class="text-[11px] font-mono text-slate-400">#FF9E44</div>
+                </div>
+                <input id="colorPicker0" type="color" value="#ff9e44" oninput="setPaletteColor(0, this.value)" class="w-9 h-9" />
+              </label>
+
+              <label class="flex items-center justify-between bg-obsidian-900 border border-obsidian-700 rounded-xl p-3 cursor-pointer hover:border-slate-500 transition-colors">
+                <div>
+                  <div class="text-xs font-semibold text-white">Secondary</div>
+                  <div id="hexLabel1" class="text-[11px] font-mono text-slate-400">#8B5CF6</div>
+                </div>
+                <input id="colorPicker1" type="color" value="#8b5cf6" oninput="setPaletteColor(1, this.value)" class="w-9 h-9" />
+              </label>
+
+              <label class="flex items-center justify-between bg-obsidian-900 border border-obsidian-700 rounded-xl p-3 cursor-pointer hover:border-slate-500 transition-colors">
+                <div>
+                  <div class="text-xs font-semibold text-white">Accent</div>
+                  <div id="hexLabel2" class="text-[11px] font-mono text-slate-400">#38BDF8</div>
+                </div>
+                <input id="colorPicker2" type="color" value="#38bdf8" oninput="setPaletteColor(2, this.value)" class="w-9 h-9" />
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <!-- Independent Zone 1 / Zone 2 Mixers -->
+        <div class="bg-obsidian-850/90 backdrop-blur-md border border-obsidian-700/80 rounded-2xl p-5 shadow-xl space-y-4">
+          <div class="flex items-center justify-between">
+            <h3 class="text-xs font-mono font-bold uppercase tracking-wider text-slate-300">Independent Zone Mixers</h3>
+            <span id="zoneCountLabel" class="text-[11px] font-mono text-slate-400">2 ZONES</span>
+          </div>
+          <div id="zoneMixersContainer" class="space-y-3">
+            <!-- Populated dynamically via JS -->
+          </div>
+        </div>
+      </section>
+
+      <!-- =================================================================== -->
+      <!-- PAGE 2: MOODS & SCENES                                              -->
+      <!-- =================================================================== -->
+      <section id="page-moods" class="studio-page hidden space-y-5">
+        <div class="bg-obsidian-850/90 backdrop-blur-md border border-obsidian-700/80 rounded-2xl p-5 shadow-xl space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-obsidian-800 pb-3">
+            <div>
+              <h2 class="text-sm font-bold text-white">Curated Moods &amp; Scenes</h2>
+              <p class="text-xs text-slate-400">8 signature presets calibrated for ambient diffusion &amp; deep contrast</p>
+            </div>
+            <span class="text-xs font-mono text-violet-300">1-Tap Recall</span>
+          </div>
+
+          <div id="curatedScenesGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <!-- Populated via JS -->
+          </div>
+        </div>
+
+        <div class="bg-obsidian-850/90 backdrop-blur-md border border-obsidian-700/80 rounded-2xl p-5 shadow-xl space-y-4">
+          <div>
+            <h3 class="text-sm font-bold text-white">Save Custom Scene</h3>
+            <p class="text-xs text-slate-400">Stored locally per device in browser localStorage</p>
+          </div>
+
+          <div class="flex flex-col sm:flex-row gap-2.5">
+            <input id="customSceneNameInput" type="text" maxlength="28" placeholder="e.g., Late Night Amber Glow..."
+              class="flex-1 bg-obsidian-900 border border-obsidian-700 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-white placeholder-slate-500 focus:outline-none focus:border-violet-500" />
+            <button onclick="saveCustomScene()"
+              class="px-4 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-xs font-bold tracking-wide transition-colors whitespace-nowrap">
+              Save Current Look
+            </button>
+          </div>
+
+          <div id="customScenesContainer" class="space-y-2">
+            <!-- Populated via JS -->
+          </div>
+        </div>
+      </section>
+
+      <!-- =================================================================== -->
+      <!-- PAGE 3: COLOR & FLOW FX                                             -->
+      <!-- =================================================================== -->
+      <section id="page-fx" class="studio-page hidden space-y-5">
+        <div class="bg-obsidian-850/90 backdrop-blur-md border border-obsidian-700/80 rounded-2xl p-5 shadow-xl space-y-5">
+          <div class="border-b border-obsidian-800 pb-3">
+            <h2 class="text-sm font-bold text-white">Color &amp; Flow FX Engine</h2>
+            <p class="text-xs text-slate-400">Select procedural shaders &amp; adjust wave scale across active LED zones</p>
+          </div>
+
+          <div class="space-y-2">
+            <div class="flex justify-between text-xs font-mono text-slate-400">
+              <span>LIVE 3-STOP GRADIENT PREVIEW</span>
+              <span>PRIMARY → SECONDARY → ACCENT</span>
+            </div>
+            <div id="gradientPreviewBar" class="h-8 w-full rounded-xl border border-white/15 shadow-inner"
+              style="background: linear-gradient(90deg, #ff9e44 0%, #8b5cf6 50%, #38bdf8 100%);"></div>
+          </div>
+
+          <div>
+            <div class="text-xs font-mono uppercase text-slate-400 mb-2.5">Procedural Animation Modes (10 Shaders)</div>
+            <div id="fxModesGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+              <!-- Populated via JS -->
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-obsidian-800">
+            <div class="bg-obsidian-900 border border-obsidian-700 rounded-xl p-3.5 space-y-2">
+              <div class="text-xs font-mono text-slate-400">FLOW DIRECTION</div>
+              <div class="grid grid-cols-2 gap-2">
+                <button id="dirForwardBtn" onclick="setFlowDirection('forward')"
+                  class="py-2 rounded-lg text-xs font-semibold bg-violet-600 text-white transition-all">
+                  Forward →
+                </button>
+                <button id="dirReverseBtn" onclick="setFlowDirection('reverse')"
+                  class="py-2 rounded-lg text-xs font-semibold bg-obsidian-800 text-slate-400 hover:text-white transition-all">
+                  ← Reverse
+                </button>
+              </div>
+            </div>
+
+            <div class="bg-obsidian-900 border border-obsidian-700 rounded-xl p-3.5 space-y-2">
+              <div class="flex justify-between text-xs font-mono">
+                <span class="text-slate-400">WAVE SCALE</span>
+                <span id="fxDensityVal" class="text-white font-bold">1.0x</span>
+              </div>
+              <input id="fxDensitySlider" type="range" min="40" max="240" value="100" oninput="setWaveDensity(Number(this.value))" />
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- =================================================================== -->
+      <!-- PAGE 4: AUDIO & REACTIVE                                            -->
+      <!-- =================================================================== -->
+      <section id="page-audio" class="studio-page hidden space-y-5">
+        <div class="bg-obsidian-850/90 backdrop-blur-md border border-obsidian-700/80 rounded-2xl p-5 shadow-xl space-y-5">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-obsidian-800 pb-3">
+            <div>
+              <h2 class="text-sm font-bold text-white">Audio &amp; Beat-Reactive Engine</h2>
+              <p class="text-xs text-slate-400">Live Web Audio API FFT spectrum visualizer with Sim Beat fallback</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <button id="micEnableBtn" onclick="toggleMicrophoneAudio()"
+                class="px-3.5 py-2 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-xs font-bold transition-colors">
+                Enable Live Mic
+              </button>
+              <button id="simBeatBtn" onclick="toggleSimulatedBeat()"
+                class="px-3.5 py-2 rounded-xl bg-obsidian-900 hover:bg-obsidian-800 border border-obsidian-700 text-xs font-semibold text-slate-200 transition-colors">
+                Sim Beat Mode: OFF
+              </button>
+            </div>
+          </div>
+
+          <div class="bg-obsidian-900 border border-obsidian-700 rounded-xl p-3.5 space-y-3">
+            <div class="flex justify-between items-center text-[11px] font-mono text-slate-400">
+              <span>LIVE FFT SPECTRUM VISUALIZER</span>
+              <span class="text-violet-300">BASS → ZONE 1 • TREBLE → ZONE 2</span>
+            </div>
+            <canvas id="fftSpectrumCanvas" class="w-full h-24 rounded-lg bg-obsidian-950 border border-obsidian-800 block"></canvas>
+
+            <div class="grid grid-cols-3 gap-2.5 pt-1">
+              <div>
+                <div class="flex justify-between text-[10px] font-mono mb-1">
+                  <span class="text-amber-300 font-bold">BASS</span>
+                  <span id="bassPctLabel" class="text-slate-300">0%</span>
+                </div>
+                <div class="w-full h-2 bg-obsidian-950 rounded-full overflow-hidden">
+                  <div id="bassMeterBar" class="h-full bg-amber-400 transition-all duration-75" style="width: 0%"></div>
+                </div>
+              </div>
+              <div>
+                <div class="flex justify-between text-[10px] font-mono mb-1">
+                  <span class="text-violet-300 font-bold">MIDS</span>
+                  <span id="midPctLabel" class="text-slate-300">0%</span>
+                </div>
+                <div class="w-full h-2 bg-obsidian-950 rounded-full overflow-hidden">
+                  <div id="midMeterBar" class="h-full bg-violet-400 transition-all duration-75" style="width: 0%"></div>
+                </div>
+              </div>
+              <div>
+                <div class="flex justify-between text-[10px] font-mono mb-1">
+                  <span class="text-cyan-300 font-bold">TREBLE</span>
+                  <span id="treblePctLabel" class="text-slate-300">0%</span>
+                </div>
+                <div class="w-full h-2 bg-obsidian-950 rounded-full overflow-hidden">
+                  <div id="trebleMeterBar" class="h-full bg-cyan-400 transition-all duration-75" style="width: 0%"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="space-y-3">
+            <div class="bg-obsidian-900 border border-obsidian-700 rounded-xl p-3.5">
+              <div class="flex justify-between text-xs font-mono mb-1.5">
+                <span class="text-slate-400">BEAT SENSITIVITY</span>
+                <span id="audioGainVal" class="text-white font-bold">140%</span>
+              </div>
+              <input id="audioGainSlider" type="range" min="50" max="250" value="140" oninput="setAudioGain(Number(this.value))" />
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div class="bg-obsidian-900 border border-obsidian-700 rounded-xl p-3.5">
+                <div class="flex justify-between text-xs font-mono mb-1.5">
+                  <span class="text-amber-300">BASS-TO-ZONE-1 REACTIVITY</span>
+                  <span id="bassReactVal" class="text-white font-bold">85%</span>
+                </div>
+                <input id="bassReactSlider" type="range" min="0" max="150" value="85" oninput="setBassReactivity(Number(this.value))" />
+              </div>
+
+              <div class="bg-obsidian-900 border border-obsidian-700 rounded-xl p-3.5">
+                <div class="flex justify-between text-xs font-mono mb-1.5">
+                  <span class="text-cyan-300">TREBLE-TO-ZONE-2 REACTIVITY</span>
+                  <span id="trebleReactVal" class="text-white font-bold">90%</span>
+                </div>
+                <input id="trebleReactSlider" type="range" min="0" max="150" value="90" oninput="setTrebleReactivity(Number(this.value))" />
+              </div>
+            </div>
+          </div>
+
+          <div id="audioStatusNote" class="p-3 rounded-xl bg-obsidian-900/90 border border-obsidian-700 text-xs text-slate-400">
+            Click <strong class="text-white">Enable Live Mic</strong> to react to room audio, or click <strong class="text-white">Sim Beat Mode</strong> if microphone permissions are unavailable.
+          </div>
+        </div>
+      </section>
+
+      <!-- PAGE: PIXEL DRAW & MASK -->
+      <section id="page-pixel" class="studio-page hidden space-y-5">
+        <div class="bg-obsidian-850/90 backdrop-blur-md border border-obsidian-700/80 rounded-2xl p-5 shadow-xl space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-obsidian-800 pb-3">
+            <div>
+              <h2 class="text-sm font-bold text-white">Pixel Draw &amp; LED Mask</h2>
+              <p id="pxSubtitle" class="text-xs text-slate-400">Tap or drag across the LEDs</p>
+            </div>
+            <label class="inline-flex items-center gap-2 cursor-pointer text-xs font-mono text-cyan-300 bg-obsidian-900 border border-obsidian-700 px-3 py-1.5 rounded-xl">
+              <span>Show on preview</span>
+              <input id="pxOverlayToggle" type="checkbox" checked onchange="pxSetOverlay(this.checked)" class="sr-only peer" />
+              <div class="w-9 h-5 bg-obsidian-700 rounded-full peer peer-checked:bg-cyan-500 relative transition-colors after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:after:translate-x-4"></div>
+            </label>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-2.5">
+            <div class="inline-flex rounded-xl bg-obsidian-950 p-1 border border-obsidian-700">
+              <button id="pxModePaint" onclick="pxSetMode('paint')" class="px-3.5 py-1.5 rounded-lg text-xs font-bold">Paint Colours</button>
+              <button id="pxModeMask" onclick="pxSetMode('mask')" class="px-3.5 py-1.5 rounded-lg text-xs font-bold">Pick LEDs</button>
+            </div>
+            <div class="flex items-center gap-2">
+              <button onclick="pxUndo()" class="px-3 py-1.5 rounded-xl bg-obsidian-900 border border-obsidian-700 text-xs font-mono text-slate-200">↶ Undo</button>
+              <button onclick="pxClearPaint()" class="px-3 py-1.5 rounded-xl bg-obsidian-900 border border-obsidian-700 text-xs font-mono text-rose-300">Clear paint</button>
+            </div>
+          </div>
+          <p id="pxModeHint" class="text-[11px] text-slate-400"></p>
+
+          <div class="grid grid-cols-1 md:grid-cols-12 gap-3">
+            <div class="md:col-span-7 bg-obsidian-900 border border-obsidian-700 rounded-xl p-3 space-y-2">
+              <div class="text-[10px] font-mono uppercase text-slate-400">Tool</div>
+              <div class="grid grid-cols-4 gap-1.5">
+                <button data-px-tool="brush" onclick="pxSetTool('brush')" class="px-tool-btn py-2 rounded-lg text-xs font-semibold">Brush</button>
+                <button data-px-tool="eraser" onclick="pxSetTool('eraser')" class="px-tool-btn py-2 rounded-lg text-xs font-semibold">Eraser</button>
+                <button data-px-tool="eyedropper" onclick="pxSetTool('eyedropper')" class="px-tool-btn py-2 rounded-lg text-xs font-semibold">Dropper</button>
+                <button data-px-tool="fill" onclick="pxSetTool('fill')" class="px-tool-btn py-2 rounded-lg text-xs font-semibold">Fill</button>
+              </div>
+            </div>
+            <div class="md:col-span-5 bg-obsidian-900 border border-obsidian-700 rounded-xl p-3 space-y-2">
+              <div class="text-[10px] font-mono uppercase text-slate-400">Pixel size</div>
+              <div class="grid grid-cols-4 gap-1.5">
+                <button data-px-size="1" onclick="pxSetSize(1)" class="px-size-btn py-2 rounded-lg text-xs font-mono font-bold">1px</button>
+                <button data-px-size="2" onclick="pxSetSize(2)" class="px-size-btn py-2 rounded-lg text-xs font-mono font-bold">2px</button>
+                <button data-px-size="3" onclick="pxSetSize(3)" class="px-size-btn py-2 rounded-lg text-xs font-mono font-bold">3px</button>
+                <button data-px-size="5" onclick="pxSetSize(5)" class="px-size-btn py-2 rounded-lg text-xs font-mono font-bold">5px</button>
+              </div>
+            </div>
+          </div>
+
+          <div id="pxPaletteBar" class="bg-obsidian-900 border border-obsidian-700 rounded-xl p-3 space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-[10px] font-mono uppercase text-slate-400">Brush colour</span>
+              <span id="pxHexBadge" class="text-[11px] font-mono text-violet-300 font-bold">#FF9E44</span>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <label class="inline-flex items-center gap-2 bg-obsidian-950 border border-obsidian-700 rounded-xl px-2.5 py-1.5 cursor-pointer">
+                <input id="pxColorInput" type="color" value="#ff9e44" oninput="pxSetColor(this.value)" class="w-7 h-7" />
+                <span class="text-xs font-mono text-slate-300">Custom</span>
+              </label>
+              <div id="pxSwatches" class="flex flex-wrap items-center gap-1.5"></div>
+            </div>
+          </div>
+
+          <div class="bg-obsidian-900 border border-obsidian-700 rounded-xl p-3 space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-[10px] font-mono uppercase text-slate-400">LED mask presets</span>
+              <span id="pxStats" class="text-[11px] font-mono text-emerald-400 font-semibold"></span>
+            </div>
+            <div class="flex flex-wrap gap-1.5">
+              <button onclick="pxPreset('all')" class="px-2.5 py-1.5 rounded-lg bg-obsidian-850 border border-obsidian-700 text-[11px] font-mono text-slate-200">Enable all</button>
+              <button onclick="pxPreset('none')" class="px-2.5 py-1.5 rounded-lg bg-obsidian-850 border border-obsidian-700 text-[11px] font-mono text-slate-200">Disable all</button>
+              <button onclick="pxPreset('invert')" class="px-2.5 py-1.5 rounded-lg bg-obsidian-850 border border-obsidian-700 text-[11px] font-mono text-slate-200">Invert</button>
+              <button onclick="pxPreset('checker')" class="px-2.5 py-1.5 rounded-lg bg-obsidian-850 border border-obsidian-700 text-[11px] font-mono text-slate-200">Checkerboard</button>
+              <button data-px-matrix onclick="pxPreset('border')" class="px-2.5 py-1.5 rounded-lg bg-obsidian-850 border border-obsidian-700 text-[11px] font-mono text-slate-200">Border only</button>
+              <button data-px-matrix onclick="pxPreset('heart')" class="px-2.5 py-1.5 rounded-lg bg-obsidian-850 border border-obsidian-700 text-[11px] font-mono text-pink-300">Heart</button>
+              <button data-px-matrix onclick="pxPreset('star')" class="px-2.5 py-1.5 rounded-lg bg-obsidian-850 border border-obsidian-700 text-[11px] font-mono text-amber-300">Star</button>
+            </div>
+          </div>
+
+          <div class="space-y-2">
+            <div id="pxHover" class="text-[11px] font-mono text-slate-400">Hover or touch an LED</div>
+            <div class="relative w-full aspect-square max-w-[520px] mx-auto rounded-2xl overflow-hidden bg-[#06070c] border border-obsidian-700 shadow-inner">
+              <canvas id="pxCanvas" class="w-full h-full block cursor-crosshair" style="touch-action:none"></canvas>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap gap-2">
+            <button onclick="pxSendToWled()" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-xs font-semibold text-white">Send to lights</button>
+            <button onclick="pxCopyJson()" class="px-3.5 py-2 rounded-xl bg-violet-600 hover:bg-violet-500 text-xs font-semibold text-white">Copy pixel JSON</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- =================================================================== -->
+      <!-- PAGE 5: HARDWARE & WLED SYNC (BLANK / UNCONFIGURED READY STATE)     -->
+      <!-- =================================================================== -->
+      <section id="page-hardware" class="studio-page hidden space-y-5">
+        
+        <!-- Blank WLED Connection Panel -->
+        <div class="bg-obsidian-850/90 backdrop-blur-md border border-obsidian-700/80 rounded-2xl p-5 shadow-xl space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-obsidian-800 pb-3">
+            <div>
+              <h2 class="text-sm font-bold text-white">Hardware &amp; WLED Sync</h2>
+              <p class="text-xs text-slate-400">Pair your GLEDOPTO ESP32 controller over local Wi-Fi (<code class="text-slate-300">/json/state</code>)</p>
+            </div>
+            <div class="flex items-center gap-3">
+              <label class="inline-flex items-center gap-2 cursor-pointer text-xs font-mono text-slate-300">
+                <span>Auto-Sync Live</span>
+                <input id="autoSyncToggle" type="checkbox" onchange="setAutoSync(this.checked)" class="sr-only peer" />
+                <div class="w-9 h-5 bg-obsidian-700 rounded-full peer peer-checked:bg-emerald-500 relative transition-colors after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:after:translate-x-4"></div>
+              </label>
+              <span id="hwStatusBadge" class="px-2.5 py-1 rounded-lg text-[11px] font-mono bg-amber-500/15 text-amber-300 border border-amber-500/30">
+                No IP Configured
+              </span>
+            </div>
+          </div>
+
+          <!-- Clean Blank IP Input + Test Connection + Save IP -->
+          <div class="flex flex-col sm:flex-row gap-2.5">
+            <div class="flex items-center bg-obsidian-900 border border-obsidian-700 rounded-xl px-3 flex-1">
+              <span class="text-xs font-mono text-slate-400 mr-2">http://</span>
+              <input id="hwIpInput" type="text" value="" placeholder="Enter WLED IP once connected (e.g. 192.168.1.45)" aria-label="WLED IP Address"
+                class="bg-transparent py-2.5 text-xs sm:text-sm font-mono text-white placeholder-slate-500 w-full focus:outline-none" />
+            </div>
+            <button onclick="testWledConnection()"
+              class="px-4 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-xs font-bold transition-colors whitespace-nowrap">
+              Test Connection
+            </button>
+            <button onclick="saveDeviceIp()"
+              class="px-4 py-2.5 rounded-xl bg-obsidian-900 hover:bg-obsidian-800 border border-obsidian-700 text-xs font-mono font-semibold text-cyan-300 transition-colors whitespace-nowrap">
+              Save IP to Device
+            </button>
+          </div>
+
+          <!-- Clear First-Time Setup Guide for Finding the GLEDOPTO IP -->
+          <div class="bg-obsidian-900/90 border border-obsidian-700/80 rounded-xl p-3.5 text-xs text-slate-300 space-y-1.5">
+            <div class="font-mono text-[11px] font-bold text-cyan-300 uppercase">How to find your GLEDOPTO WLED IP address later:</div>
+            <ol class="list-decimal list-inside space-y-1 text-slate-400">
+              <li>Power on your 5V PSU and connect your phone to the <code class="text-slate-200">WLED-AP</code> Wi-Fi hotspot (password: <code class="text-slate-200">wled1234</code>).</li>
+              <li>Open <strong class="text-slate-200">Config → WiFi Setup</strong>, enter your home Wi-Fi details, and note the assigned local IP (or check your router / official WLED app).</li>
+              <li>Paste that IP above and tap <strong class="text-slate-200">Test Connection</strong> + <strong class="text-slate-200">Save IP to Device</strong>.</li>
+            </ol>
+          </div>
+
+          <!-- Real-Time Power & Amperage Telemetry -->
+          <div class="bg-obsidian-900 border border-obsidian-700 rounded-xl p-4 space-y-2.5">
+            <div class="flex justify-between items-center text-xs font-mono">
+              <span id="hwSafetyTitle" class="text-slate-300 font-bold">5V PSU SAFETY LIMITER (12.0A / 60W CAP)</span>
+              <span id="hwAmpMeterText" class="text-emerald-400 font-bold">38.4W · 7.6A / 12.0A MAX</span>
+            </div>
+            <div class="w-full h-3.5 bg-obsidian-950 rounded-full overflow-hidden border border-obsidian-700 p-0.5">
+              <div id="hwAmpMeterBar" class="h-full rounded-full bg-emerald-500 transition-all duration-200" style="width: 63%"></div>
+            </div>
+            <div id="hwFuseSummary" class="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1 text-[11px] font-mono text-slate-400">
+              <div>Fuse 1 (5A): Ctrl + Row 1</div>
+              <div>Fuse 2 (10A): Row 17 Inject</div>
+              <div>Fuse 3 (5A): Rear Halo 94</div>
+            </div>
+          </div>
+
+          <!-- Segment Mapping Table -->
+          <div class="overflow-hidden rounded-xl border border-obsidian-700">
+            <table class="w-full text-left border-collapse text-xs font-mono">
+              <thead class="bg-obsidian-900 text-slate-300">
+                <tr>
+                  <th class="p-2.5 border-b border-obsidian-700">Segment</th>
+                  <th class="p-2.5 border-b border-obsidian-700">GPIO Pin</th>
+                  <th class="p-2.5 border-b border-obsidian-700">Pixel Range</th>
+                  <th class="p-2.5 border-b border-obsidian-700">Installation Zone</th>
+                </tr>
+              </thead>
+              <tbody id="hwSegmentTableBody" class="divide-y divide-obsidian-800 text-slate-300 bg-obsidian-950/60">
+                <!-- Populated dynamically via JS -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- 4-Button Tactile Control Bar Simulator & JSON Export -->
+        <div class="bg-obsidian-850/90 backdrop-blur-md border border-obsidian-700/80 rounded-2xl p-5 shadow-xl space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="text-sm font-bold text-white">4-Button Tactile Macro Tester</h3>
+              <p class="text-xs text-slate-400">Simulate physical push-buttons or export WLED JSON config</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <button onclick="copyWledJson()"
+                class="px-3 py-1.5 rounded-xl bg-obsidian-900 hover:bg-obsidian-800 border border-obsidian-700 text-xs font-mono text-cyan-300 transition-colors">
+                Copy WLED JSON Payload
+              </button>
+              <button onclick="downloadWledJson()"
+                class="px-3 py-1.5 rounded-xl bg-violet-600 hover:bg-violet-500 text-xs font-mono text-white font-semibold transition-colors">
+                Export Config Backup
+              </button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <button onclick="triggerTactileBtn(1)" class="hw-btn rounded-xl border border-obsidian-700 p-3 text-left">
+              <div class="flex items-center justify-between mb-1.5">
+                <span class="text-[10px] font-mono text-slate-400">BTN 1 · GPIO 13</span>
+                <span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
+              </div>
+              <div class="text-xs font-mono font-bold text-white">Btn 1: Power</div>
+              <div class="text-[10px] text-slate-400 mt-0.5">Toggle On / Off</div>
+            </button>
+
+            <button onclick="triggerTactileBtn(2)" class="hw-btn rounded-xl border border-obsidian-700 p-3 text-left">
+              <div class="flex items-center justify-between mb-1.5">
+                <span class="text-[10px] font-mono text-slate-400">BTN 2 · GPIO 14</span>
+                <span class="w-2.5 h-2.5 rounded-full bg-violet-400"></span>
+              </div>
+              <div class="text-xs font-mono font-bold text-white">Btn 2: Next Scene</div>
+              <div class="text-[10px] text-slate-400 mt-0.5">Cycle Scenes 1–8</div>
+            </button>
+
+            <button onclick="triggerTactileBtn(3)" class="hw-btn rounded-xl border border-obsidian-700 p-3 text-left">
+              <div class="flex items-center justify-between mb-1.5">
+                <span class="text-[10px] font-mono text-slate-400">BTN 3 · GPIO 18</span>
+                <span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span>
+              </div>
+              <div class="text-xs font-mono font-bold text-white">Btn 3: Brightness</div>
+              <div class="text-[10px] text-slate-400 mt-0.5">35% → 70% → 100%</div>
+            </button>
+
+            <button onclick="triggerTactileBtn(4)" class="hw-btn rounded-xl border border-obsidian-700 p-3 text-left">
+              <div class="flex items-center justify-between mb-1.5">
+                <span class="text-[10px] font-mono text-slate-400">BTN 4 · GPIO 19</span>
+                <span class="w-2.5 h-2.5 rounded-full bg-cyan-400"></span>
+              </div>
+              <div class="text-xs font-mono font-bold text-white">Btn 4: Night Mode</div>
+              <div class="text-[10px] text-slate-400 mt-0.5">Candlelight Low Glow</div>
+            </button>
+          </div>
+        </div>
+      </section>
+
+    </div>
+  </main>
+
+  <!-- ======================================================================= -->
+  <!-- MODAL: + ADD INSTALLATION                                               -->
+  <!-- ======================================================================= -->
+  <div id="addDeviceModal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-obsidian-900 border border-obsidian-700 rounded-2xl max-w-md w-full p-5 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between border-b border-obsidian-800 pb-3">
+        <div>
+          <h3 class="text-base font-bold text-white">+ Add Installation</h3>
+          <p class="text-xs text-slate-400">Create a new WLED installation (IP optional until paired)</p>
+        </div>
+        <button onclick="closeAddModal()" class="text-slate-400 hover:text-white text-sm font-mono px-2 py-1">✕</button>
+      </div>
+
+      <div class="space-y-3">
+        <div>
+          <label for="newDevName" class="block text-xs font-mono text-slate-400 mb-1">INSTALLATION NAME</label>
+          <input id="newDevName" type="text" placeholder="e.g., Bedroom Wall Cloud"
+            class="w-full bg-obsidian-950 border border-obsidian-700 rounded-xl px-3 py-2.5 text-xs sm:text-sm text-white placeholder-slate-500 focus:outline-none focus:border-violet-500" />
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="newDevType" class="block text-xs font-mono text-slate-400 mb-1">TOPOLOGY PRESET</label>
+            <select id="newDevType"
+              class="w-full bg-obsidian-950 border border-obsidian-700 rounded-xl px-3 py-2.5 text-xs text-white focus:outline-none focus:border-violet-500">
+              <option value="fur">Faux Fur Matrix</option>
+              <option value="hybrid">Infinity Mirror Portal</option>
+              <option value="desk">Linear Ambient Strip</option>
+            </select>
+          </div>
+          <div>
+            <label for="newDevAmpLimit" class="block text-xs font-mono text-slate-400 mb-1">CURRENT LIMIT (A)</label>
+            <input id="newDevAmpLimit" type="number" step="0.5" min="1" max="30" value="12.0"
+              class="w-full bg-obsidian-950 border border-obsidian-700 rounded-xl px-3 py-2.5 text-xs font-mono text-white focus:outline-none focus:border-violet-500" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="newDevZone1Px" class="block text-xs font-mono text-slate-400 mb-1">ZONE 1 PIXELS</label>
+            <input id="newDevZone1Px" type="number" min="1" max="2000" value="300"
+              class="w-full bg-obsidian-950 border border-obsidian-700 rounded-xl px-3 py-2.5 text-xs font-mono text-white focus:outline-none focus:border-violet-500" />
+          </div>
+          <div>
+            <label for="newDevZone2Px" class="block text-xs font-mono text-slate-400 mb-1">ZONE 2 PIXELS</label>
+            <input id="newDevZone2Px" type="number" min="0" max="1000" value="60"
+              class="w-full bg-obsidian-950 border border-obsidian-700 rounded-xl px-3 py-2.5 text-xs font-mono text-white focus:outline-none focus:border-violet-500" />
+          </div>
+        </div>
+
+        <div>
+          <label for="newDevIp" class="block text-xs font-mono text-slate-400 mb-1">WLED IP ADDRESS (OPTIONAL)</label>
+          <input id="newDevIp" type="text" value="" placeholder="e.g. 192.168.1.xxx (leave blank until paired)"
+            class="w-full bg-obsidian-950 border border-obsidian-700 rounded-xl px-3 py-2.5 text-xs font-mono text-white placeholder-slate-500 focus:outline-none focus:border-violet-500" />
+        </div>
+      </div>
+
+      <div class="flex items-center justify-end gap-2.5 pt-2 border-t border-obsidian-800">
+        <button onclick="closeAddModal()"
+          class="px-4 py-2 rounded-xl bg-obsidian-850 hover:bg-obsidian-800 text-xs font-semibold text-slate-300">
+          Cancel
+        </button>
+        <button onclick="createNewInstallation()"
+          class="px-4 py-2 rounded-xl bg-violet-600 hover:bg-violet-500 text-xs font-bold text-white shadow-lg shadow-violet-600/20">
+          Create &amp; Launch
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST NOTIFICATION -->
+  <div id="toast" class="fixed bottom-5 right-4 z-50 transform translate-y-20 opacity-0 transition-all duration-300 pointer-events-none">
+    <div class="bg-obsidian-800 border border-violet-500/50 text-white px-4 py-2.5 rounded-xl shadow-2xl flex items-center gap-2 text-xs font-mono">
+      <span class="w-2 h-2 rounded-full bg-violet-400"></span>
+      <span id="toastText">Ready</span>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. SAFE STORAGE & CLIPBOARD HELPERS (CRASH-PROOF IN SANDBOXED IFRAMES)
+    // =========================================================================
+    function safeStorageGet(key, fallback) {
+      try {
+        const raw = window.localStorage ? window.localStorage.getItem(key) : null;
+        return raw ? JSON.parse(raw) : fallback;
+      } catch (e) {
+        return fallback;
+      }
+    }
+
+    function safeStorageSet(key, value) {
+      try {
+        if (window.localStorage) {
+          window.localStorage.setItem(key, JSON.stringify(value));
+        }
+      } catch (e) {
+        // Ignore storage quota or private-mode security errors
+      }
+    }
+
+    function safeCopyText(text) {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.left = '-9999px';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+        return true;
+      } catch (e) {
+        return false;
+      }
+    }
+
+    // =========================================================================
+    // 2. CURATED SCENES & PROCEDURAL SHADERS
+    // =========================================================================
+    const CURATED_SCENES = [
+      {
+        id: 'swirl',
+        slot: 1,
+        name: 'Warm Amber / Violet Swirl',
+        desc: 'Signature warm amber, electric violet & ice-blue organic waves',
+        fx: 'Silk Swirl',
+        speed: 120,
+        intensity: 165,
+        colors: ['#ff9e44', '#8b5cf6', '#38bdf8']
+      },
+      {
+        id: 'sunset',
+        slot: 2,
+        name: 'Velvet Sunset',
+        desc: 'Rich peach, coral rose & warm dusk plum melting across the fleece',
+        fx: 'Fur Wave',
+        speed: 95,
+        intensity: 150,
+        colors: ['#fb923c', '#f43f5e', '#7e22ce']
+      },
+      {
+        id: 'biolum',
+        slot: 3,
+        name: 'Bioluminescent Cloud',
+        desc: 'Deep seafoam teal, electric cyan & soft ultraviolet sparkles',
+        fx: 'Ember Sparkle',
+        speed: 115,
+        intensity: 175,
+        colors: ['#2dd4bf', '#0284c7', '#a78bfa']
+      },
+      {
+        id: 'aurora',
+        slot: 4,
+        name: 'Northern Aurora',
+        desc: 'Silky emerald curtains drifting into arctic cobalt blue',
+        fx: 'Aurora Drift',
+        speed: 105,
+        intensity: 160,
+        colors: ['#10b981', '#06b6d4', '#4f46e5']
+      },
+      {
+        id: 'ember',
+        slot: 5,
+        name: 'Ember Hearth',
+        desc: 'Cozy golden tungsten glow with slow hearthfire embers',
+        fx: 'Candlelight Breathe',
+        speed: 65,
+        intensity: 125,
+        colors: ['#f59e0b', '#ea580c', '#fef3c7']
+      },
+      {
+        id: 'cyber',
+        slot: 6,
+        name: 'Cyber Frost',
+        desc: 'Glacial ice-white, crisp sky blue & magenta neon highlights',
+        fx: 'Plasma Cloud',
+        speed: 135,
+        intensity: 170,
+        colors: ['#e0f2fe', '#38bdf8', '#d946ef']
+      },
+      {
+        id: 'candle',
+        slot: 7,
+        name: 'Candlelight Breathe',
+        desc: 'Ultra-calm low-glare warm cream & honey pulse for late nights',
+        fx: 'Candlelight Breathe',
+        speed: 50,
+        intensity: 105,
+        colors: ['#fde68a', '#f59e0b', '#d97706']
+      },
+      {
+        id: 'gallery',
+        slot: 8,
+        name: 'Pure Gallery White',
+        desc: 'Clean architectural warm-daylight cloud with soft perimeter halo',
+        fx: 'Solid Wash',
+        speed: 40,
+        intensity: 100,
+        colors: ['#fffbeb', '#f8fafc', '#e0f2fe']
+      }
+    ];
+
+    const FX_MODES = [
+      { name: 'Silk Swirl',          wledId: 38, tag: 'Organic' },
+      { name: 'Fur Wave',            wledId: 67, tag: 'Smooth' },
+      { name: 'Aurora Drift',        wledId: 38, tag: 'Curtain' },
+      { name: 'Plasma Cloud',        wledId: 75, tag: 'Fluid' },
+      { name: 'Ember Sparkle',       wledId: 80, tag: 'Twinkle' },
+      { name: 'Candlelight Breathe', wledId: 2,  tag: 'Calm' },
+      { name: 'Palette Cycle',       wledId: 65, tag: 'Gradient' },
+      { name: 'Diagonal Sweep',      wledId: 42, tag: 'Linear' },
+      { name: 'Radial Bloom',        wledId: 63, tag: 'Center' },
+      { name: 'Solid Wash',          wledId: 0,  tag: 'Static' }
+    ];
+
+    // =========================================================================
+    // 3. PRE-LOADED INSTALLATIONS (ALL START WITH BLANK IP: "")
+    // =========================================================================
+    const DEFAULT_DEVICES = [
+      {
+        id: 'faux-fur-cloud',
+        name: '450×450mm Faux Fur Wall Cloud',
+        badge: 'PRIMARY BUILD',
+        type: 'fur',
+        subtitle: '768 brick-offset front fur + 94 rear halo',
+        totalPixels: 862,
+        ampLimit: 12.0,
+        ip: '',
+        fuses: ['Fuse 1 (5A): Ctrl + Row 1', 'Fuse 2 (10A): Row 17 Inject', 'Fuse 3 (5A): Rear Halo 94'],
+        segments: [
+          { key: 'z0', name: 'Zone 1: Front Fur Matrix', gpio: 'GPIO 16', range: 'P0 – P767', count: 768, on: true, bri: 225, accent: 'violet' },
+          { key: 'z1', name: 'Zone 2: Rear Wall Halo',   gpio: 'GPIO 16', range: 'P768 – P861', count: 94,  on: true, bri: 205, accent: 'cyan' }
+        ]
+      },
+      {
+        id: 'infinity-fur-hybrid',
+        name: 'Infinity Mirror & Fur Hybrid Portal',
+        badge: 'HYBRID PORTAL',
+        type: 'hybrid',
+        subtitle: '586 outer fur & halo + 60 inner infinity tunnel',
+        totalPixels: 646,
+        ampLimit: 12.0,
+        ip: '',
+        fuses: ['Fuse 1 (5A): Ctrl + Tunnel 60', 'Fuse 2 (7.5A): Fur Matrix 492', 'Fuse 3 (5A): Rear Halo 94'],
+        segments: [
+          { key: 'z0', name: 'Zone 1: Outer Fur & Halo',    gpio: 'GPIO 16', range: 'P0 – P585', count: 586, on: true, bri: 215, accent: 'violet' },
+          { key: 'z1', name: 'Zone 2: Inner Infinity Tunnel', gpio: 'GPIO 2',  range: 'P0 – P59',  count: 60,  on: true, bri: 240, accent: 'cyan' }
+        ]
+      },
+      {
+        id: 'studio-desk-ambient',
+        name: 'Studio Desk & Ambient Strip',
+        badge: 'LINEAR STRIP',
+        type: 'desk',
+        subtitle: '120 desk edge + 60 monitor backlight',
+        totalPixels: 180,
+        ampLimit: 6.0,
+        ip: '',
+        fuses: ['Fuse 1 (3A): Ctrl + Desk Edge', 'Fuse 2 (3A): Monitor Backlight', 'Fuse 3: Spare Auxiliary'],
+        segments: [
+          { key: 'z0', name: 'Zone 1: Desk Edge Strip',     gpio: 'GPIO 16', range: 'P0 – P119',   count: 120, on: true, bri: 210, accent: 'violet' },
+          { key: 'z1', name: 'Zone 2: Monitor Backlight',   gpio: 'GPIO 16', range: 'P120 – P179', count: 60,  on: true, bri: 190, accent: 'cyan' }
+        ]
+      }
+    ];
+
+    let devices = safeStorageGet('rgb_studio_devices_v2', null);
+    if (!Array.isArray(devices) || !devices.length) {
+      devices = JSON.parse(JSON.stringify(DEFAULT_DEVICES));
+    }
+
+    const state = {
+      view: 'hub',
+      activeDeviceId: 'faux-fur-cloud',
+      activePage: 'live',
+      connected: false,
+      autoSync: false,
+      masterOn: true,
+      masterBri: 210,
+      speed: 120,
+      intensity: 165,
+      direction: 'forward',
+      density: 1.0,
+      fx: 'Silk Swirl',
+      sceneIndex: 0,
+      sceneName: 'Warm Amber / Violet Swirl',
+      colors: ['#ff9e44', '#8b5cf6', '#38bdf8'],
+      showLedOverlay: false,
+      customScenesByDevice: safeStorageGet('rgb_studio_scenes_v2', {}),
+      audio: {
+        micActive: false,
+        simActive: false,
+        gain: 1.4,
+        bassReactivity: 0.85,
+        trebleReactivity: 0.90,
+        bass: 0,
+        mid: 0,
+        treble: 0,
+        bins: new Float32Array(32)
+      }
+    };
+
+    function getActiveDevice() {
+      return devices.find(d => d.id === state.activeDeviceId) || devices[0];
+    }
+
+    // =========================================================================
+    // 4. VIEW & PAGE NAVIGATION (HUB <-> 5-PAGE STUDIO)
+    // =========================================================================
+    let toastTimeout = null;
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      if (!el) return;
+      document.getElementById('toastText').textContent = msg;
+      el.classList.remove('translate-y-20', 'opacity-0');
+      clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => {
+        el.classList.add('translate-y-20', 'opacity-0');
+      }, 2500);
+    }
+
+    function openHubView() {
+      state.view = 'hub';
+      document.getElementById('deviceHubView').classList.remove('hidden');
+      document.getElementById('studioWorkspaceView').classList.add('hidden');
+      document.getElementById('studioSubNav').classList.add('hidden');
+      document.getElementById('hubSwitcherBtn').classList.add('hidden');
+      document.getElementById('masterPowerBtn').classList.add('hidden');
+      document.getElementById('headerTelemetryRow').classList.add('hidden');
+      document.getElementById('hubAddTopBtn').classList.remove('hidden');
+
+      document.getElementById('headerMainTitle').textContent = 'RGB STUDIO';
+      document.getElementById('headerSubtitlePill').textContent = 'UNIVERSAL WLED CONTROLLER';
+
+      renderDeviceHubCards();
+    }
+
+    function launchDeviceStudio(deviceId) {
+      state.activeDeviceId = deviceId;
+      state.view = 'studio';
+      state.connected = false;
+
+      const dev = getActiveDevice();
+      const cleanIp = (dev.ip || '').trim();
+      state.autoSync = Boolean(cleanIp);
+
+      document.getElementById('deviceHubView').classList.add('hidden');
+      document.getElementById('studioWorkspaceView').classList.remove('hidden');
+      document.getElementById('studioSubNav').classList.remove('hidden');
+      document.getElementById('hubSwitcherBtn').classList.remove('hidden');
+      document.getElementById('masterPowerBtn').classList.remove('hidden');
+      document.getElementById('headerTelemetryRow').classList.remove('hidden');
+      document.getElementById('hubAddTopBtn').classList.add('hidden');
+
+      document.getElementById('headerMainTitle').textContent = dev.name;
+      document.getElementById('headerSubtitlePill').textContent = `${dev.totalPixels} PX · ${dev.ampLimit.toFixed(1)}A CAP`;
+      document.getElementById('previewTitle').textContent = dev.name;
+      document.getElementById('previewSubtitle').textContent = dev.subtitle;
+      document.getElementById('liveTopologyBadge').textContent = `${dev.segments[0].gpio} • ${dev.totalPixels} LEDs`;
+
+      // Populate blank or saved IP cleanly
+      document.getElementById('hwIpInput').value = cleanIp;
+      document.getElementById('autoSyncToggle').checked = state.autoSync;
+      document.getElementById('hwSafetyTitle').textContent = `5V PSU SAFETY LIMITER (${dev.ampLimit.toFixed(1)}A / ${(dev.ampLimit * 5).toFixed(0)}W CAP)`;
+      document.getElementById('hwFuseSummary').innerHTML = dev.fuses.map(f => `<div>${f}</div>`).join('');
+
+      updateConnectionStatusUI(false, cleanIp);
+      resizeMainCanvas();
+      switchPage('live');
+      syncStudioUI();
+      showToast(`Opened ${dev.name} (Offline / Sim Mode)`);
+    }
+
+    function switchPage(pageKey) {
+      state.activePage = pageKey;
+      document.querySelectorAll('.studio-page').forEach(sec => sec.classList.add('hidden'));
+      const target = document.getElementById('page-' + pageKey);
+      if (target) target.classList.remove('hidden');
+
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        const isMatch = btn.getAttribute('data-nav') === pageKey;
+        btn.className = isMatch
+          ? 'nav-btn py-2 px-3 rounded-lg text-xs font-semibold transition-all bg-violet-600 text-white shadow text-center whitespace-nowrap'
+          : 'nav-btn py-2 px-3 rounded-lg text-xs font-semibold transition-all text-slate-400 hover:text-white text-center whitespace-nowrap';
+      });
+
+      if (pageKey === 'audio') resizeFftCanvas();
+      if (pageKey === 'pixel' && typeof pxOpen === 'function') pxOpen();
+    }
+
+    // =========================================================================
+    // 5. DEVICE SELECTION HUB RENDERER & + ADD INSTALLATION MODAL
+    // =========================================================================
+    function renderDeviceHubCards() {
+      const grid = document.getElementById('deviceCardsGrid');
+      const cardsHtml = devices.map(dev => {
+        const isDefault = DEFAULT_DEVICES.some(d => d.id === dev.id);
+        const hasIp = Boolean((dev.ip || '').trim());
+        const ipStatusText = hasIp ? `IP: ${dev.ip}` : 'No IP Configured — Offline / Sim Ready';
+
+        return `
+          <div class="group bg-obsidian-850/90 backdrop-blur-md border border-obsidian-700/90 hover:border-violet-500/70 rounded-2xl p-4 shadow-xl transition-all flex flex-col justify-between gap-4">
+            <div>
+              <div class="flex items-center justify-between gap-2 mb-3">
+                <span class="text-[10px] font-mono font-bold px-2.5 py-0.5 rounded-full bg-violet-500/15 text-violet-300 border border-violet-500/30">
+                  ${dev.badge}
+                </span>
+                <div class="flex items-center gap-1.5">
+                  <button onclick="duplicateDevice('${dev.id}')" title="Duplicate Installation"
+                    class="text-[11px] font-mono text-slate-400 hover:text-cyan-300 px-1.5 py-0.5 rounded bg-obsidian-900 border border-obsidian-700">
+                    Copy
+                  </button>
+                  ${!isDefault ? `<button onclick="deleteCustomDevice('${dev.id}')" title="Delete Installation" class="text-[11px] font-mono text-slate-400 hover:text-rose-400 px-1.5 py-0.5 rounded bg-obsidian-900 border border-obsidian-700">✕</button>` : ''}
+                </div>
+              </div>
+
+              <!-- Live Mini Animated Canvas Preview -->
+              <div class="relative w-full aspect-[16/10] rounded-xl overflow-hidden bg-[#06070a] border border-obsidian-700/80 mb-3.5">
+                <canvas data-hub-canvas="${dev.id}" class="w-full h-full block"></canvas>
+                <div class="absolute bottom-2 left-2 right-2 flex items-center justify-between pointer-events-none">
+                  <span class="px-2 py-0.5 rounded bg-black/75 backdrop-blur-md text-[10px] font-mono text-cyan-300 border border-white/10">
+                    ${dev.totalPixels} px
+                  </span>
+                  <span class="px-2 py-0.5 rounded bg-black/75 backdrop-blur-md text-[10px] font-mono text-emerald-400 border border-white/10">
+                    ${dev.ampLimit.toFixed(1)}A cap
+                  </span>
+                </div>
+              </div>
+
+              <h3 class="text-base font-extrabold text-white group-hover:text-violet-300 transition-colors">
+                ${dev.name}
+              </h3>
+              <p class="text-xs text-slate-400 mt-1">${dev.subtitle}</p>
+              <div class="mt-2 inline-flex items-center gap-1.5 text-[11px] font-mono ${hasIp ? 'text-cyan-300' : 'text-amber-300/90'}">
+                <span class="w-1.5 h-1.5 rounded-full ${hasIp ? 'bg-cyan-400' : 'bg-amber-400'}"></span>
+                <span>${ipStatusText}</span>
+              </div>
+            </div>
+
+            <button onclick="launchDeviceStudio('${dev.id}')"
+              class="w-full py-2.5 px-4 rounded-xl bg-obsidian-900 group-hover:bg-violet-600 border border-obsidian-700 group-hover:border-violet-500 text-xs font-bold text-white transition-all flex items-center justify-center gap-2">
+              <span>Launch Studio</span>
+              <span>→</span>
+            </button>
+          </div>
+        `;
+      }).join('');
+
+      const addCardHtml = `
+        <button onclick="openAddModal()"
+          class="min-h-[290px] rounded-2xl border-2 border-dashed border-obsidian-700 hover:border-violet-500/70 bg-obsidian-900/40 hover:bg-obsidian-850/60 p-6 flex flex-col items-center justify-center text-center transition-all group">
+          <div class="w-12 h-12 rounded-2xl bg-obsidian-850 group-hover:bg-violet-600/20 border border-obsidian-700 group-hover:border-violet-500/50 flex items-center justify-center mb-3 transition-colors">
+            <span class="text-2xl font-light text-violet-300">+</span>
+          </div>
+          <div class="text-sm font-bold text-white">+ Add Installation</div>
+          <p class="text-xs text-slate-400 mt-1 max-w-xs">
+            Add another custom LED sculpture, desk strip, or wall panel with blank IP ready for future WLED pairing.
+          </p>
+        </button>
+      `;
+
+      grid.innerHTML = cardsHtml + addCardHtml;
+    }
+
+    function openAddModal() {
+      document.getElementById('newDevName').value = '';
+      document.getElementById('newDevIp').value = '';
+      document.getElementById('addDeviceModal').classList.remove('hidden');
+    }
+
+    function closeAddModal() {
+      document.getElementById('addDeviceModal').classList.add('hidden');
+    }
+
+    function createNewInstallation() {
+      const nameRaw = document.getElementById('newDevName').value.trim();
+      const name = nameRaw || `Custom WLED Installation #${devices.length + 1}`;
+      const type = document.getElementById('newDevType').value;
+      const z1Px = Math.max(1, Math.min(2000, Number(document.getElementById('newDevZone1Px').value) || 300));
+      const z2Px = Math.max(0, Math.min(1000, Number(document.getElementById('newDevZone2Px').value) || 0));
+      const totalPixels = z1Px + z2Px;
+      const ampLimit = Math.max(1, Math.min(30, Number(document.getElementById('newDevAmpLimit').value) || 12.0));
+      const ip = (document.getElementById('newDevIp').value || '').trim();
+
+      const segments = [
+        {
+          key: 'z0',
+          name: 'Zone 1: Primary LED Array',
+          gpio: 'GPIO 16',
+          range: `P0 – P${z1Px - 1}`,
+          count: z1Px,
+          on: true,
+          bri: 220,
+          accent: 'violet'
+        }
+      ];
+
+      if (z2Px > 0) {
+        segments.push({
+          key: 'z1',
+          name: 'Zone 2: Secondary Accent',
+          gpio: type === 'hybrid' ? 'GPIO 2' : 'GPIO 16',
+          range: type === 'hybrid' ? `P0 – P${z2Px - 1}` : `P${z1Px} – P${totalPixels - 1}`,
+          count: z2Px,
+          on: true,
+          bri: 200,
+          accent: 'cyan'
+        });
+      }
+
+      const newDev = {
+        id: 'custom_dev_' + Date.now(),
+        name,
+        badge: 'CUSTOM BUILD',
+        type,
+        subtitle: z2Px > 0 ? `${z1Px} Zone 1 + ${z2Px} Zone 2` : `${z1Px} single-zone pixels`,
+        totalPixels,
+        ampLimit,
+        ip,
+        fuses: [`Fuse 1 (5A): Controller + Zone 1`, `Fuse 2 (${Math.ceil(ampLimit)}A): Main 5V Rail`, `Fuse 3 (5A): Zone 2`],
+        segments
+      };
+
+      devices.push(newDev);
+      safeStorageSet('rgb_studio_devices_v2', devices);
+      closeAddModal();
+      launchDeviceStudio(newDev.id);
+    }
+
+    function duplicateDevice(devId) {
+      const source = devices.find(d => d.id === devId);
+      if (!source) return;
+      const copy = JSON.parse(JSON.stringify(source));
+      copy.id = 'custom_copy_' + Date.now();
+      copy.name = `${source.name} (Copy)`;
+      copy.badge = 'DUPLICATE';
+      copy.ip = '';
+      devices.push(copy);
+      safeStorageSet('rgb_studio_devices_v2', devices);
+      renderDeviceHubCards();
+      showToast(`Duplicated "${source.name}"`);
+    }
+
+    function deleteCustomDevice(devId) {
+      devices = devices.filter(d => d.id !== devId);
+      safeStorageSet('rgb_studio_devices_v2', devices);
+      renderDeviceHubCards();
+      showToast('Removed installation');
+    }
+
+    // =========================================================================
+    // 6. STUDIO UI SYNCHRONIZATION & DYNAMIC ZONE BUILDERS
+    // =========================================================================
+    function syncStudioUI() {
+      const dev = getActiveDevice();
+
+      const pwrBtn = document.getElementById('masterPowerBtn');
+      const pwrDot = document.getElementById('masterPowerIndicator');
+      const pwrLbl = document.getElementById('masterPowerLabel');
+      if (state.masterOn) {
+        pwrBtn.className = 'inline-flex items-center gap-2 px-4 py-2 rounded-xl font-mono text-xs font-bold tracking-wider border transition-all bg-emerald-500/20 text-emerald-300 border-emerald-500/40 hover:bg-emerald-500/30 shadow-lg shadow-emerald-500/10';
+        pwrDot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]';
+        pwrLbl.textContent = 'POWER: ON';
+      } else {
+        pwrBtn.className = 'inline-flex items-center gap-2 px-4 py-2 rounded-xl font-mono text-xs font-bold tracking-wider border transition-all bg-rose-500/20 text-rose-300 border-rose-500/40 hover:bg-rose-500/30';
+        pwrDot.className = 'w-2.5 h-2.5 rounded-full bg-rose-400';
+        pwrLbl.textContent = 'POWER: OFF';
+      }
+
+      const briPct = Math.round((state.masterBri / 255) * 100);
+      document.getElementById('liveMasterBriSlider').value = state.masterBri;
+      document.getElementById('liveMasterBriVal').textContent = `${state.masterBri} / 255 (${briPct}%)`;
+      document.getElementById('liveSpeedSlider').value = state.speed;
+      document.getElementById('liveSpeedVal').textContent = state.speed;
+      document.getElementById('liveIntensitySlider').value = state.intensity;
+      document.getElementById('liveIntensityVal').textContent = state.intensity;
+
+      state.colors.forEach((hex, idx) => {
+        document.getElementById('colorPicker' + idx).value = hex;
+        document.getElementById('hexLabel' + idx).textContent = hex.toUpperCase();
+      });
+      document.getElementById('gradientPreviewBar').style.background =
+        `linear-gradient(90deg, ${state.colors[0]} 0%, ${state.colors[1]} 50%, ${state.colors[2]} 100%)`;
+
+      const strip = document.getElementById('quickZonesStrip');
+      strip.className = `grid ${dev.segments.length >= 2 ? 'grid-cols-2' : 'grid-cols-1'} gap-2.5 mt-3.5`;
+      strip.innerHTML = dev.segments.map((seg, idx) => {
+        const pct = Math.round((seg.bri / 255) * 100);
+        const dotColor = seg.accent === 'cyan'
+          ? 'bg-cyan-400 shadow-[0_0_8px_#22d3ee]'
+          : 'bg-violet-400 shadow-[0_0_8px_#a78bfa]';
+        const borderCol = seg.accent === 'cyan' ? 'border-cyan-500/40' : 'border-violet-500/40';
+        return `
+          <button onclick="toggleSegmentOn(${idx})"
+            class="flex items-center justify-between p-2.5 rounded-xl bg-obsidian-900 border ${seg.on ? borderCol : 'border-obsidian-800 opacity-60'} text-left transition-all">
+            <div class="min-w-0 pr-1">
+              <div class="text-[11px] font-bold text-white truncate">${seg.name.replace(/^Zone \d+:\s*/, '')}</div>
+              <div id="zonePct${idx}" class="text-[10px] font-mono text-slate-300">${seg.on ? `ON • ${pct}%` : 'MUTED'}</div>
+            </div>
+            <span class="w-2.5 h-2.5 rounded-full shrink-0 ${seg.on ? dotColor : 'bg-slate-600'}"></span>
+          </button>
+        `;
+      }).join('');
+
+      document.getElementById('zoneCountLabel').textContent = `${dev.segments.length} ZONE${dev.segments.length === 1 ? '' : 'S'}`;
+      const mixers = document.getElementById('zoneMixersContainer');
+      mixers.innerHTML = dev.segments.map((seg, idx) => `
+        <div class="bg-obsidian-900 border border-obsidian-700 rounded-xl p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <div>
+              <div class="text-sm font-bold text-white">${seg.name}</div>
+              <div class="text-[11px] font-mono text-slate-400">Segment ${idx} • ${seg.gpio} • ${seg.range} (${seg.count} px)</div>
+            </div>
+            <label class="inline-flex items-center gap-2 cursor-pointer">
+              <span class="text-xs font-mono font-bold ${seg.on ? 'text-emerald-400' : 'text-rose-400'}">${seg.on ? 'ON' : 'OFF'}</span>
+              <input type="checkbox" ${seg.on ? 'checked' : ''} onchange="setSegmentOn(${idx}, this.checked)" class="sr-only peer" />
+              <div class="w-11 h-6 bg-obsidian-700 rounded-full peer peer-checked:bg-violet-600 relative transition-colors after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:after:translate-x-5"></div>
+            </label>
+          </div>
+          <div>
+            <div class="flex justify-between text-xs font-mono mb-1">
+              <span class="text-slate-400">ZONE BRIGHTNESS</span>
+              <span id="zoneBriVal${idx}" class="text-white font-semibold">${seg.bri} / 255</span>
+            </div>
+            <input type="range" min="0" max="255" value="${seg.bri}" oninput="setSegmentBri(${idx}, Number(this.value))" />
+          </div>
+        </div>
+      `).join('');
+
+      document.getElementById('hwSegmentTableBody').innerHTML = dev.segments.map((seg, idx) => `
+        <tr>
+          <td class="p-2.5 font-bold text-violet-300">Segment ${idx}</td>
+          <td class="p-2.5">${seg.gpio}</td>
+          <td class="p-2.5">${seg.range} (${seg.count})</td>
+          <td class="p-2.5">${seg.name}</td>
+        </tr>
+      `).join('');
+
+      document.getElementById('previewScenePill').textContent = `SCENE: ${state.sceneName.toUpperCase()}`;
+      document.getElementById('previewModePill').textContent = `FX: ${state.fx.toUpperCase()}`;
+
+      updateTelemetry();
+      renderFxModesGrid();
+      renderCuratedScenesGrid();
+      renderCustomScenes();
+    }
+
+    function updateTelemetry() {
+      const dev = getActiveDevice();
+      const bar = document.getElementById('hwAmpMeterBar');
+      const limit = Math.max(1, dev.ampLimit);
+
+      if (!state.masterOn || state.masterBri === 0) {
+        document.getElementById('headerAmpBadge').textContent = `1.5W · 0.3A / ${limit.toFixed(1)}A MAX`;
+        document.getElementById('previewDrawPill').textContent = '0.3A · 1.5W';
+        document.getElementById('hwAmpMeterText').textContent = `1.5W · 0.3A / ${limit.toFixed(1)}A MAX`;
+        bar.style.width = '3%';
+        bar.className = 'h-full rounded-full bg-emerald-500 transition-all duration-200';
+        return;
+      }
+
+      const mScale = state.masterBri / 255;
+      let weightedPixels = 0;
+      dev.segments.forEach(seg => {
+        if (seg.on) weightedPixels += seg.count * (seg.bri / 255);
+      });
+
+      const rawAmps = 0.25 + weightedPixels * mScale * 0.0145;
+      const clampedAmps = Math.min(limit, rawAmps);
+      const watts = (clampedAmps * 5.05).toFixed(1);
+      const pct = Math.min(100, Math.round((clampedAmps / limit) * 100));
+
+      document.getElementById('headerAmpBadge').textContent = `${watts}W · ${clampedAmps.toFixed(1)}A / ${limit.toFixed(1)}A MAX`;
+      document.getElementById('previewDrawPill').textContent = `${clampedAmps.toFixed(1)}A · ${watts}W`;
+      document.getElementById('hwAmpMeterText').textContent = `${watts}W · ${clampedAmps.toFixed(1)}A / ${limit.toFixed(1)}A MAX`;
+      bar.style.width = `${pct}%`;
+
+      if (pct >= 88) {
+        bar.className = 'h-full rounded-full bg-rose-500 transition-all duration-200';
+      } else if (pct >= 72) {
+        bar.className = 'h-full rounded-full bg-amber-400 transition-all duration-200';
+      } else {
+        bar.className = 'h-full rounded-full bg-emerald-500 transition-all duration-200';
+      }
+    }
+
+    function toggleMasterPower() {
+      state.masterOn = !state.masterOn;
+      syncStudioUI();
+      if (state.autoSync) pushToWled();
+      showToast(state.masterOn ? 'Installation Powered ON' : 'Installation Standby (OFF)');
+    }
+
+    // Throttled push so dragging a slider doesn't flood the network
+    let _pushT = 0, _pushQ = null;
+    function pushToWledSoon() {
+      if (!state.autoSync) return;
+      const n = performance.now();
+      if (n - _pushT >= 120) { _pushT = n; pushToWled(); }
+      else if (!_pushQ) _pushQ = setTimeout(() => { _pushQ = null; _pushT = performance.now(); pushToWled(); }, 120 - (n - _pushT));
+    }
+    const setTxt = (id, t) => { const el = document.getElementById(id); if (el) el.textContent = t; };
+
+    // Slider handlers update values in place (no panel rebuild) so the thumb stays under your finger
+    function setMasterBri(val) {
+      state.masterBri = val;
+      setTxt('liveMasterBriVal', `${val} / 255 (${Math.round((val / 255) * 100)}%)`);
+      updateTelemetry();
+      pushToWledSoon();
+    }
+
+    function setSpeed(val) {
+      state.speed = val;
+      setTxt('liveSpeedVal', val);
+      pushToWledSoon();
+    }
+
+    function setIntensity(val) {
+      state.intensity = val;
+      setTxt('liveIntensityVal', val);
+      pushToWledSoon();
+    }
+
+    function setPaletteColor(idx, hex) {
+      state.colors[idx] = hex;
+      state.sceneName = 'Custom Palette Mix';
+      syncStudioUI();
+      if (state.autoSync) pushToWled();
+    }
+
+    function randomizePalette() {
+      const baseHue = Math.floor(Math.random() * 360);
+      const hslToHex = (h, s, l) => {
+        l /= 100;
+        const a = s * Math.min(l, 1 - l) / 100;
+        const f = n => {
+          const k = (n + h / 30) % 12;
+          const color = l - a * Math.max(Math.min(k - 3, 9 - k, 1), -1);
+          return Math.round(255 * color).toString(16).padStart(2, '0');
+        };
+        return `#${f(0)}${f(8)}${f(4)}`;
+      };
+      state.colors = [
+        hslToHex(baseHue, 88, 62),
+        hslToHex((baseHue + 65) % 360, 82, 58),
+        hslToHex((baseHue + 190) % 360, 85, 62)
+      ];
+      state.sceneName = 'Harmonic Shuffle';
+      syncStudioUI();
+      if (state.autoSync) pushToWled();
+      showToast('Shuffled 3-stop harmonic palette');
+    }
+
+    function toggleSegmentOn(idx) {
+      const dev = getActiveDevice();
+      if (dev.segments[idx]) {
+        dev.segments[idx].on = !dev.segments[idx].on;
+        syncStudioUI();
+        if (state.autoSync) pushToWled();
+      }
+    }
+
+    function setSegmentOn(idx, isOn) {
+      const dev = getActiveDevice();
+      if (dev.segments[idx]) {
+        dev.segments[idx].on = isOn;
+        syncStudioUI();
+        if (state.autoSync) pushToWled();
+      }
+    }
+
+    function setSegmentBri(idx, val) {
+      const dev = getActiveDevice();
+      const seg = dev.segments[idx];
+      if (seg) {
+        seg.bri = val;
+        setTxt('zoneBriVal' + idx, `${val} / 255`);
+        if (seg.on) setTxt('zonePct' + idx, `ON • ${Math.round((val / 255) * 100)}%`);
+        updateTelemetry();
+        pushToWledSoon();
+      }
+    }
+
+    function toggleLedGridOverlay() {
+      state.showLedOverlay = !state.showLedOverlay;
+      document.getElementById('toggleGridOverlayBtn').textContent =
+        `Show LEDs: ${state.showLedOverlay ? 'ON' : 'OFF'}`;
+    }
+
+    // =========================================================================
+    // 7. MOODS & SCENES (CURATED + PER-DEVICE LOCALSTORAGE)
+    // =========================================================================
+    function renderCuratedScenesGrid() {
+      const grid = document.getElementById('curatedScenesGrid');
+      grid.innerHTML = CURATED_SCENES.map(s => {
+        const active = state.sceneName === s.name;
+        return `
+          <button onclick="applySceneObject('${s.id}')"
+            class="text-left p-3.5 rounded-xl border transition-all ${active
+              ? 'bg-violet-600/20 border-violet-500 shadow-lg shadow-violet-500/10'
+              : 'bg-obsidian-900 border-obsidian-700 hover:border-slate-500'}">
+            <div class="flex items-center justify-between gap-2 mb-1.5">
+              <span class="text-xs font-bold text-white">${s.name}</span>
+              <span class="flex items-center gap-1 shrink-0">
+                ${s.colors.map(c => `<span class="w-3 h-3 rounded-full border border-white/25" style="background:${c}"></span>`).join('')}
+              </span>
+            </div>
+            <p class="text-[11px] text-slate-400 line-clamp-1">${s.desc}</p>
+            <div class="mt-2 flex items-center justify-between text-[10px] font-mono text-slate-400">
+              <span>FX: ${s.fx}</span>
+              <span class="text-violet-300">P${s.slot}</span>
+            </div>
+          </button>
+        `;
+      }).join('');
+    }
+
+    function applySceneObject(sceneId) {
+      const dev = getActiveDevice();
+      const customList = state.customScenesByDevice[dev.id] || [];
+      const idx = CURATED_SCENES.findIndex(s => s.id === sceneId);
+      const found = idx >= 0 ? CURATED_SCENES[idx] : customList.find(s => s.id === sceneId);
+      if (!found) return;
+
+      if (idx >= 0) state.sceneIndex = idx;
+      if (!state.masterOn) state.masterOn = true;
+      state.sceneName = found.name;
+      state.fx = found.fx;
+      state.speed = found.speed;
+      state.intensity = found.intensity;
+      state.colors = [...found.colors];
+
+      syncStudioUI();
+      if (state.autoSync) pushToWled();
+      showToast(`Activated "${found.name}"`);
+    }
+
+    function saveCustomScene() {
+      const dev = getActiveDevice();
+      const input = document.getElementById('customSceneNameInput');
+      const rawName = input.value.trim();
+      if (!state.customScenesByDevice[dev.id]) state.customScenesByDevice[dev.id] = [];
+      const list = state.customScenesByDevice[dev.id];
+      const name = rawName || `Custom Look #${list.length + 1}`;
+
+      list.unshift({
+        id: 'custom_' + Date.now(),
+        name,
+        fx: state.fx,
+        speed: state.speed,
+        intensity: state.intensity,
+        colors: [...state.colors]
+      });
+
+      state.sceneName = name;
+      input.value = '';
+      safeStorageSet('rgb_studio_scenes_v2', state.customScenesByDevice);
+
+      syncStudioUI();
+      showToast(`Saved "${name}"`);
+    }
+
+    function deleteCustomScene(id) {
+      const dev = getActiveDevice();
+      if (!state.customScenesByDevice[dev.id]) return;
+      state.customScenesByDevice[dev.id] = state.customScenesByDevice[dev.id].filter(s => s.id !== id);
+      safeStorageSet('rgb_studio_scenes_v2', state.customScenesByDevice);
+      renderCustomScenes();
+      showToast('Deleted custom scene');
+    }
+
+    function renderCustomScenes() {
+      const dev = getActiveDevice();
+      const list = state.customScenesByDevice[dev.id] || [];
+      const container = document.getElementById('customScenesContainer');
+      if (!list.length) {
+        container.innerHTML = `<div class="text-xs font-mono text-slate-500 py-1">No custom scenes saved yet.</div>`;
+        return;
+      }
+
+      container.innerHTML = list.map(s => `
+        <div class="flex items-center justify-between bg-obsidian-900 border border-obsidian-700 rounded-xl px-3.5 py-2.5 gap-3">
+          <button onclick="applySceneObject('${s.id}')" class="flex-1 flex items-center justify-between text-left">
+            <div>
+              <div class="text-xs font-bold text-white">${s.name}</div>
+              <div class="text-[10px] font-mono text-slate-400">FX: ${s.fx} • Spd ${s.speed}</div>
+            </div>
+            <div class="flex items-center gap-1">
+              ${s.colors.map(c => `<span class="w-3 h-3 rounded-full border border-white/25" style="background:${c}"></span>`).join('')}
+            </div>
+          </button>
+          <button onclick="deleteCustomScene('${s.id}')" title="Delete Scene"
+            class="text-xs font-mono text-slate-500 hover:text-rose-400 px-2 py-1">
+            ✕
+          </button>
+        </div>
+      `).join('');
+    }
+
+    // =========================================================================
+    // 8. COLOR & FLOW FX CONTROLS
+    // =========================================================================
+    function renderFxModesGrid() {
+      const grid = document.getElementById('fxModesGrid');
+      grid.innerHTML = FX_MODES.map(m => {
+        const active = state.fx === m.name;
+        return `
+          <button onclick="selectFxMode('${m.name}')"
+            class="p-3 rounded-xl border text-left transition-all ${active
+              ? 'bg-violet-600/25 border-violet-500 text-white shadow'
+              : 'bg-obsidian-900 border-obsidian-700 text-slate-300 hover:border-slate-500'}">
+            <div class="text-xs font-bold truncate">${m.name}</div>
+            <div class="text-[10px] font-mono text-slate-400 mt-0.5">${m.tag} • FX #${m.wledId}</div>
+          </button>
+        `;
+      }).join('');
+    }
+
+    function selectFxMode(fxName) {
+      state.fx = fxName;
+      syncStudioUI();
+      if (state.autoSync) pushToWled();
+    }
+
+    function setFlowDirection(dir) {
+      state.direction = dir;
+      document.getElementById('dirForwardBtn').className = dir === 'forward'
+        ? 'py-2 rounded-lg text-xs font-semibold bg-violet-600 text-white transition-all'
+        : 'py-2 rounded-lg text-xs font-semibold bg-obsidian-800 text-slate-400 hover:text-white transition-all';
+      document.getElementById('dirReverseBtn').className = dir === 'reverse'
+        ? 'py-2 rounded-lg text-xs font-semibold bg-violet-600 text-white transition-all'
+        : 'py-2 rounded-lg text-xs font-semibold bg-obsidian-800 text-slate-400 hover:text-white transition-all';
+    }
+
+    function setWaveDensity(val) {
+      state.density = val / 100;
+      document.getElementById('fxDensityVal').textContent = `${state.density.toFixed(1)}x`;
+    }
+
+    // =========================================================================
+    // 9. WEB AUDIO API MICROPHONE & SIM BEAT REACTIVITY
+    // =========================================================================
+    let audioCtx = null;
+    let analyser = null;
+    let micStream = null;
+    let freqData = null;
+
+    const fftCanvas = document.getElementById('fftSpectrumCanvas');
+    const fftCtx = fftCanvas.getContext('2d');
+
+    function resizeFftCanvas() {
+      const rect = fftCanvas.getBoundingClientRect();
+      if (!rect.width) return;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      fftCanvas.width = Math.floor(rect.width * dpr);
+      fftCanvas.height = Math.floor(rect.height * dpr);
+    }
+    window.addEventListener('resize', resizeFftCanvas);
+
+    async function toggleMicrophoneAudio() {
+      const btn = document.getElementById('micEnableBtn');
+      const note = document.getElementById('audioStatusNote');
+
+      if (state.audio.micActive) {
+        state.audio.micActive = false;
+        try {
+          if (micStream) micStream.getTracks().forEach(t => t.stop());
+        } catch (e) {}
+        btn.textContent = 'Enable Live Mic';
+        btn.className = 'px-3.5 py-2 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-xs font-bold transition-colors';
+        note.textContent = 'Live microphone disabled.';
+        return;
+      }
+
+      try {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          throw new Error('MediaDevices unavailable');
+        }
+        micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        audioCtx = new AudioCtx();
+        const source = audioCtx.createMediaStreamSource(micStream);
+        analyser = audioCtx.createAnalyser();
+        analyser.fftSize = 128;
+        source.connect(analyser);
+        freqData = new Uint8Array(analyser.frequencyBinCount);
+
+        state.audio.micActive = true;
+        state.audio.simActive = false;
+        document.getElementById('simBeatBtn').textContent = 'Sim Beat Mode: OFF';
+        btn.textContent = 'Mic Live (Stop)';
+        btn.className = 'px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold transition-colors';
+        note.textContent = 'Listening to live room audio via Web Audio API FFT spectrum analyzer.';
+        showToast('Live Microphone Audio Reactive Enabled');
+      } catch (err) {
+        note.textContent = 'Microphone permission unavailable — automatically switched to Sim Beat Mode!';
+        toggleSimulatedBeat(true);
+      }
+    }
+
+    function toggleSimulatedBeat(forceOn = null) {
+      state.audio.simActive = forceOn !== null ? forceOn : !state.audio.simActive;
+      const btn = document.getElementById('simBeatBtn');
+      btn.textContent = `Sim Beat Mode: ${state.audio.simActive ? 'ON' : 'OFF'}`;
+      btn.className = state.audio.simActive
+        ? 'px-3.5 py-2 rounded-xl bg-emerald-600 text-white border border-emerald-400/50 text-xs font-bold transition-colors'
+        : 'px-3.5 py-2 rounded-xl bg-obsidian-900 hover:bg-obsidian-800 border border-obsidian-700 text-xs font-semibold text-slate-200 transition-colors';
+    }
+
+    function setAudioGain(val) {
+      state.audio.gain = val / 100;
+      document.getElementById('audioGainVal').textContent = `${val}%`;
+    }
+
+    function setBassReactivity(val) {
+      state.audio.bassReactivity = val / 100;
+      document.getElementById('bassReactVal').textContent = `${val}%`;
+    }
+
+    function setTrebleReactivity(val) {
+      state.audio.trebleReactivity = val / 100;
+      document.getElementById('trebleReactVal').textContent = `${val}%`;
+    }
+
+    function sampleAudioAndDrawFft(timeSec) {
+      let rawBass = 0, rawMid = 0, rawTreble = 0;
+
+      if (state.audio.micActive && analyser && freqData) {
+        try {
+          analyser.getByteFrequencyData(freqData);
+          for (let i = 0; i < 32; i++) {
+            state.audio.bins[i] = Math.min(1, (freqData[i] / 255) * state.audio.gain);
+          }
+          for (let i = 0; i < 6; i++) rawBass += state.audio.bins[i];
+          for (let i = 6; i < 18; i++) rawMid += state.audio.bins[i];
+          for (let i = 18; i < 32; i++) rawTreble += state.audio.bins[i];
+          rawBass /= 6;
+          rawMid /= 12;
+          rawTreble /= 14;
+        } catch (e) {}
+      } else if (state.audio.simActive) {
+        const beatPhase = (timeSec * 2.05) % 1;
+        const kick = Math.pow(Math.max(0, 1 - beatPhase * 3.1), 2);
+        const snare = Math.pow(Math.max(0, 1 - (((timeSec * 1.025 + 0.5) % 1) * 4.0)), 2);
+        const hat = 0.35 + 0.35 * Math.sin(timeSec * 16.0);
+
+        for (let i = 0; i < 32; i++) {
+          const norm = i / 31;
+          const val = norm < 0.22
+            ? kick * (1 - norm * 2)
+            : norm < 0.6
+              ? snare * (0.6 + 0.4 * Math.sin(timeSec * 6 + i))
+              : hat * (0.5 + 0.5 * Math.cos(timeSec * 12 + i));
+          state.audio.bins[i] = Math.min(1, Math.max(0.04, val * state.audio.gain));
+        }
+
+        rawBass = Math.min(1, kick * 0.9 * state.audio.gain);
+        rawMid = Math.min(1, (snare * 0.7 + 0.2 * Math.sin(timeSec * 3.1)) * state.audio.gain);
+        rawTreble = Math.min(1, hat * 0.65 * state.audio.gain);
+      } else {
+        for (let i = 0; i < 32; i++) state.audio.bins[i] *= 0.85;
+      }
+
+      state.audio.bass = Math.min(1, Math.max(rawBass, state.audio.bass * 0.8));
+      state.audio.mid = Math.min(1, Math.max(rawMid, state.audio.mid * 0.8));
+      state.audio.treble = Math.min(1, Math.max(rawTreble, state.audio.treble * 0.8));
+
+      if (state.view === 'studio' && state.activePage === 'audio') {
+        const bPct = Math.round(state.audio.bass * 100);
+        const mPct = Math.round(state.audio.mid * 100);
+        const tPct = Math.round(state.audio.treble * 100);
+
+        document.getElementById('bassMeterBar').style.width = `${bPct}%`;
+        document.getElementById('bassPctLabel').textContent = `${bPct}%`;
+        document.getElementById('midMeterBar').style.width = `${mPct}%`;
+        document.getElementById('midPctLabel').textContent = `${mPct}%`;
+        document.getElementById('trebleMeterBar').style.width = `${tPct}%`;
+        document.getElementById('treblePctLabel').textContent = `${tPct}%`;
+
+        const fw = fftCanvas.width;
+        const fh = fftCanvas.height;
+        if (fw && fh) {
+          fftCtx.clearRect(0, 0, fw, fh);
+          const barW = fw / 32;
+          for (let i = 0; i < 32; i++) {
+            const mag = state.audio.bins[i];
+            const barH = Math.max(3, mag * (fh - 8));
+            fftCtx.fillStyle = i < 7 ? '#fbbf24' : i < 19 ? '#a78bfa' : '#38bdf8';
+            fftCtx.beginPath();
+            fftCtx.roundRect(i * barW + 2, fh - barH, Math.max(2, barW - 4), barH, 3);
+            fftCtx.fill();
+          }
+        }
+      }
+    }
+
+    // =========================================================================
+    // 10. BLANK / UNCONFIGURED WLED SYNC, VALIDATION & JSON EXPORT
+
+    // =========================================================================
+    // 10B. PIXEL DRAW & LED MASK ENGINE (per-device layouts)
+    // =========================================================================
+    if (!CanvasRenderingContext2D.prototype.roundRect) {
+      CanvasRenderingContext2D.prototype.roundRect = function (x, y, w, h) { this.rect(x, y, w, h); };
+    }
+
+    const LAYOUTS = {};
+    function getLayout(dev) {
+      const type = ['fur', 'hybrid', 'desk'].includes(dev.type) ? dev.type : 'fur';
+      if (LAYOUTS[type]) return LAYOUTS[type];
+      const nodes = [];
+      const L = { type, nodes, rows: 32, cols: 24, cell: null, matrixCount: 0, haloStart: -1, haloEnd: -1, tunnelStart: 0, tunnelCount: 0, monStart: 0, nb: [] };
+
+      if (type === 'desk') {
+        const per = 20;
+        const add = (n, y0, z, g) => {
+          for (let j = 0; j < n; j++) {
+            const r = (j / per) | 0, c = j % per, vc = r % 2 ? per - 1 - c : c;
+            nodes.push({ x: 0.08 + (vc / (per - 1)) * 0.84, y: y0 + r * 0.07, fx: j / (n - 1), fy: z ? 0.3 : 0.7, z, g, s: 0.044 });
+          }
+        };
+        add(120, 0.46, 0, 'desk');
+        L.monStart = nodes.length;
+        add(60, 0.14, 1, 'monitor');
+      } else {
+        const rows = L.rows, cols = L.cols, M = 0.1;
+        const toE = v => M + v * (1 - 2 * M);
+        L.cell = new Int16Array(rows * cols).fill(-1);
+        const all = [];
+        for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+          const vc = r % 2 ? cols - 1 - c : c;
+          all.push({ r, vc, bx: (vc + 0.5 + (r % 2 ? 0.5 : 0) - 0.25) / cols, by: (r + 0.5) / rows });
+        }
+        const keep = all.map(() => true);
+        if (type === 'hybrid') {            // 492 fur LEDs = the ones furthest from the mirror
+          keep.fill(false);
+          all.map((n, i) => [Math.hypot(n.bx - 0.5, n.by - 0.5), i]).sort((a, b) => b[0] - a[0]).slice(0, 492).forEach(p => keep[p[1]] = true);
+        }
+        all.forEach((n, i) => {
+          if (!keep[i]) return;
+          L.cell[n.r * cols + n.vc] = nodes.length;
+          nodes.push({ x: toE(n.bx), y: toE(n.by), bx: n.bx, by: n.by, fx: n.bx, fy: n.by, z: 0, g: 'matrix', r: n.r, c: n.vc, s: 0.03 });
+        });
+        L.matrixCount = nodes.length;
+
+        const hp = -0.04, hs = 1 - hp * 2, hz = type === 'fur' ? 1 : 0;
+        L.haloStart = nodes.length;
+        [[24, t => [hp + t * hs, hp]], [23, t => [1 - hp, hp + (t + 0.02) * hs * 0.96]],
+         [24, t => [1 - hp - t * hs, 1 - hp]], [23, t => [hp, 1 - hp - (t + 0.02) * hs * 0.96]]].forEach(([cnt, fn]) => {
+          for (let i = 0; i < cnt; i++) {
+            const [bx, by] = fn(i / (cnt - 1));
+            nodes.push({ x: toE(bx), y: toE(by), bx, by, fx: Math.min(1, Math.max(0, bx)), fy: Math.min(1, Math.max(0, by)), z: hz, g: 'halo', s: 0.036 });
+          }
+        });
+        L.haloEnd = nodes.length;
+
+        if (type === 'hybrid') {
+          L.tunnelStart = nodes.length; L.tunnelCount = 60;
+          for (let k = 0; k < 60; k++) {
+            const a = (k / 60) * Math.PI * 2, bx = 0.5 + Math.cos(a) * 0.2, by = 0.5 + Math.sin(a) * 0.2;
+            nodes.push({ x: toE(bx), y: toE(by), bx, by, fx: 0.5 + 0.5 * Math.cos(a), fy: 0.5 + 0.5 * Math.sin(a), z: 1, g: 'tunnel', s: 0.017 });
+          }
+        }
+      }
+      // neighbour lists (flood fill)
+      for (let i = 0; i < nodes.length; i++) {
+        const a = nodes[i], list = [];
+        for (let j = 0; j < nodes.length; j++) {
+          if (j !== i && nodes[j].g === a.g && Math.hypot(nodes[j].x - a.x, nodes[j].y - a.y) <= a.s * 1.5) list.push(j);
+        }
+        L.nb.push(list);
+      }
+      LAYOUTS[type] = L;
+      return L;
+    }
+
+    const PX = state.pixelEditor = { mode: 'paint', tool: 'brush', size: 1, color: '#ff9e44', overlayActive: true, drawing: false, target: true, hover: -1, undo: [] };
+    const pixelStates = safeStorageGet('rgb_studio_pixels_v1', {});
+
+    function getPixelData(dev = getActiveDevice()) {
+      const n = getLayout(dev).nodes.length;
+      const e = pixelStates[dev.id] || (pixelStates[dev.id] = {});
+      if (!Array.isArray(e.paint) || e.paint.length !== n) e.paint = new Array(n).fill(null);
+      if (!Array.isArray(e.mask) || e.mask.length !== n) e.mask = new Array(n).fill(true);
+      return e;
+    }
+
+    let _pxTimer = null;
+    function pxFlush() { clearTimeout(_pxTimer); _pxTimer = null; safeStorageSet('rgb_studio_pixels_v1', pixelStates); }
+    function pxSave(now) {
+      pxStats();
+      if (now) return pxFlush();
+      clearTimeout(_pxTimer); _pxTimer = setTimeout(pxFlush, 400);
+    }
+    addEventListener('pagehide', pxFlush);
+    document.addEventListener('visibilitychange', () => { if (document.hidden) pxFlush(); });
+
+    // One colour per LED per frame, shared by the preview and the editor pad
+    const _fc = { t: -1, id: '', rgb: null };
+    function frameColors(dev, t) {
+      if (_fc.t === t && _fc.id === dev.id) return _fc.rgb;
+      const L = getLayout(dev), D = getPixelData(dev), n = L.nodes.length;
+      if (!_fc.rgb || _fc.rgb.length !== n * 3) _fc.rgb = new Uint8ClampedArray(n * 3);
+      const ov = PX.overlayActive, ms = state.masterOn ? state.masterBri / 255 : 0, out = _fc.rgb;
+      for (let i = 0; i < n; i++) {
+        const nd = L.nodes[i];
+        let c;
+        if (ov && !D.mask[i]) c = [0, 0, 0];
+        else if (ov && D.paint[i]) { const p = hexToRgb(D.paint[i]); c = [p[0] * ms, p[1] * ms, p[2] * ms]; }
+        else c = evaluatePixelColor(dev, nd.fx, nd.fy, t, nd.z);
+        out[i * 3] = c[0]; out[i * 3 + 1] = c[1]; out[i * 3 + 2] = c[2];
+      }
+      _fc.t = t; _fc.id = dev.id;
+      return out;
+    }
+
+    function haloLit(dev) {
+      if (!PX.overlayActive) return true;
+      const L = getLayout(dev);
+      if (L.haloStart < 0) return true;
+      const D = getPixelData(dev);
+      for (let i = L.haloStart; i < L.haloEnd; i++) if (D.mask[i]) return true;
+      return false;
+    }
+
+    const _spr = new Map();
+    function glowSprite(r, g, b) {
+      const k = ((r >> 3) << 10) | ((g >> 3) << 5) | (b >> 3);
+      let s = _spr.get(k);
+      if (s) return s;
+      s = document.createElement('canvas'); s.width = s.height = 48;
+      const c = s.getContext('2d'), gr = c.createRadialGradient(24, 24, 0, 24, 24, 24);
+      gr.addColorStop(0, `rgba(${r & 248},${g & 248},${b & 248},0.36)`);
+      gr.addColorStop(1, 'rgba(0,0,0,0)');
+      c.fillStyle = gr; c.fillRect(0, 0, 48, 48);
+      _spr.set(k, s);
+      return s;
+    }
+
+    // ---------- UI ----------
+    const $px = id => document.getElementById(id);
+    const ON = { mode: 'bg-violet-600 text-white shadow', maskOn: 'bg-emerald-600 text-white shadow', off: 'text-slate-400 hover:text-white' };
+    function pxRefreshUI() {
+      const dev = getActiveDevice(), L = getLayout(dev);
+      $px('pxSubtitle').textContent = `${dev.name} · ${L.nodes.length} LEDs — tap or drag on the pad`;
+      $px('pxOverlayToggle').checked = PX.overlayActive;
+      $px('pxModePaint').className = 'px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all ' + (PX.mode === 'paint' ? ON.mode : ON.off);
+      $px('pxModeMask').className = 'px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all ' + (PX.mode === 'mask' ? ON.maskOn : ON.off);
+      $px('pxPaletteBar').classList.toggle('opacity-50', PX.mode === 'mask');
+      $px('pxModeHint').textContent = PX.mode === 'paint'
+        ? 'Paint mode: Brush draws your colour, Eraser removes paint so the live effect shows through.'
+        : 'Pick LEDs mode: Brush switches LEDs ON, Eraser switches them OFF. Crossed-out LEDs stay dark.';
+      document.querySelectorAll('.px-tool-btn').forEach(b => {
+        b.className = 'px-tool-btn py-2 rounded-lg text-xs font-semibold transition-all ' + (b.dataset.pxTool === PX.tool ? 'bg-violet-600 text-white' : 'bg-obsidian-850 text-slate-300 hover:text-white');
+      });
+      document.querySelectorAll('.px-size-btn').forEach(b => {
+        b.className = 'px-size-btn py-2 rounded-lg text-xs font-mono font-bold transition-all ' + (Number(b.dataset.pxSize) === PX.size ? 'bg-cyan-600 text-white' : 'bg-obsidian-850 text-slate-300 hover:text-white');
+      });
+      document.querySelectorAll('[data-px-matrix]').forEach(b => b.classList.toggle('hidden', L.type === 'desk'));
+      $px('pxHexBadge').textContent = PX.color.toUpperCase();
+      $px('pxColorInput').value = PX.color;
+      pxSwatches(); pxStats();
+    }
+    function pxOpen() { pxResize(); pxRefreshUI(); }
+    function pxStats() {
+      const el = $px('pxStats'); if (!el) return;
+      const D = getPixelData(), on = D.mask.reduce((a, v) => a + (v ? 1 : 0), 0);
+      el.textContent = `${on} / ${D.mask.length} LEDs on`;
+    }
+    function pxSwatches() {
+      const el = $px('pxSwatches'); if (!el) return;
+      const list = [];
+      [...state.colors, '#ffffff', '#ff9e44', '#a855f7', '#22d3ee', '#ec4899', '#a3e635', '#ef4444'].forEach(c => { const u = c.toUpperCase(); if (!list.includes(u)) list.push(u); });
+      el.innerHTML = list.map(h => `<button type="button" onclick="pxSetColor('${h}')" title="${h}" class="w-7 h-7 rounded-lg border-2 transition-transform hover:scale-110 ${PX.color.toUpperCase() === h ? 'border-white scale-110' : 'border-white/20'}" style="background:${h}"></button>`).join('');
+    }
+    function pxSetMode(m) { PX.mode = m; pxRefreshUI(); }
+    function pxSetTool(t) { PX.tool = t; pxRefreshUI(); }
+    function pxSetSize(s) { PX.size = s; pxRefreshUI(); }
+    function pxSetColor(hex) {
+      PX.color = hex;
+      if (PX.mode !== 'paint') PX.mode = 'paint';
+      if (PX.tool === 'eraser' || PX.tool === 'eyedropper') PX.tool = 'brush';
+      pxRefreshUI();
+    }
+    function pxSetOverlay(on) { PX.overlayActive = on; showToast(on ? 'Drawing shown on preview' : 'Drawing hidden (live effect only)'); }
+
+    // ---------- editing ----------
+    function pxSnapshot() {
+      const D = getPixelData();
+      PX.undo.push({ id: state.activeDeviceId, paint: [...D.paint], mask: [...D.mask] });
+      if (PX.undo.length > 30) PX.undo.shift();
+    }
+    function pxUndo() {
+      const s = PX.undo.pop();
+      if (!s) return showToast('Nothing to undo');
+      const D = getPixelData(devices.find(d => d.id === s.id) || getActiveDevice());
+      D.paint = s.paint; D.mask = s.mask;
+      pxSave(true); showToast('Undid last edit');
+    }
+    function pxClearPaint() { pxSnapshot(); getPixelData().paint.fill(null); pxSave(true); showToast('Cleared paint'); }
+
+    function pxPreset(name) {
+      pxSnapshot();
+      const L = getLayout(getActiveDevice()), D = getPixelData();
+      L.nodes.forEach((n, i) => {
+        const m = n.g === 'matrix';
+        if (name === 'all') D.mask[i] = true;
+        else if (name === 'none') D.mask[i] = false;
+        else if (name === 'invert') D.mask[i] = !D.mask[i];
+        else if (name === 'checker') D.mask[i] = m ? (n.r + n.c) % 2 === 0 : i % 2 === 0;
+        else if (name === 'border') D.mask[i] = m ? (n.r <= 1 || n.r >= 30 || n.c <= 1 || n.c >= 22) : n.g === 'halo';
+        else if (name === 'heart') {
+          if (!m) { D.mask[i] = false; return; }
+          const x = ((n.c / 23) * 2 - 1) * 1.25, y = -(((n.r / 31) * 2 - 1) * 1.25) + 0.12;
+          D.mask[i] = Math.pow(x * x + y * y - 1, 3) - x * x * y * y * y <= 0;
+        } else if (name === 'star') {
+          if (!m) { D.mask[i] = false; return; }
+          const dx = (n.c - 11.5) / 11.5, dy = (n.r - 15.5) / 15.5;
+          D.mask[i] = Math.hypot(dx, dy) <= 0.56 + 0.28 * Math.cos(5 * (Math.atan2(dy, dx) - Math.PI / 2));
+        }
+      });
+      pxSave(true); showToast('Applied mask: ' + name);
+    }
+
+    function pxHits(L, i) {
+      const c = L.nodes[i];
+      if (PX.size <= 1) return [i];
+      const r = c.s * (PX.size - 1) * 0.6, out = [];
+      for (let j = 0; j < L.nodes.length; j++) if (Math.hypot(L.nodes[j].x - c.x, L.nodes[j].y - c.y) <= r) out.push(j);
+      return out;
+    }
+    function pxFill(L, D, i) {
+      const paintMode = PX.mode === 'paint';
+      const key = j => paintMode ? D.paint[j] : D.mask[j];
+      const from = key(i), color = PX.color.toUpperCase();
+      const to = paintMode ? (PX.tool === 'eraser' ? null : color) : PX.tool !== 'eraser';
+      if (from === to) return;
+      const seen = new Uint8Array(L.nodes.length), q = [i]; seen[i] = 1;
+      for (let h = 0; h < q.length; h++) {
+        const c = q[h];
+        if (paintMode) { D.paint[c] = to; if (to) D.mask[c] = true; } else D.mask[c] = to;
+        for (const j of L.nb[c]) if (!seen[j] && key(j) === from) { seen[j] = 1; q.push(j); }
+      }
+    }
+    function pxToHex(r, g, b) { return '#' + [r, g, b].map(v => v.toString(16).padStart(2, '0')).join('').toUpperCase(); }
+    function pxApply(i, first) {
+      const dev = getActiveDevice(), L = getLayout(dev), D = getPixelData(dev);
+      if (PX.tool === 'eyedropper') {
+        if (!first) return;
+        let hex = D.paint[i];
+        if (!hex) { const fc = frameColors(dev, performance.now() * 0.001); hex = pxToHex(fc[i * 3], fc[i * 3 + 1], fc[i * 3 + 2]); }
+        pxSetColor(hex); showToast('Picked ' + hex); return;
+      }
+      if (PX.tool === 'fill') { if (first) pxFill(L, D, i); pxSave(); return; }
+      const color = PX.color.toUpperCase();
+      pxHits(L, i).forEach(j => {
+        if (PX.mode === 'paint') { if (PX.tool === 'eraser') D.paint[j] = null; else { D.paint[j] = color; D.mask[j] = true; } }
+        else D.mask[j] = PX.tool !== 'eraser';
+      });
+      pxSave();
+    }
+
+    // ---------- pad canvas ----------
+    const pxCanvas = $px('pxCanvas');
+    const pxCtx = pxCanvas.getContext('2d');
+    function pxResize() {
+      const r = pxCanvas.parentElement.getBoundingClientRect();
+      if (!r.width) return;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      pxCanvas.width = Math.floor(r.width * dpr); pxCanvas.height = Math.floor(r.height * dpr);
+    }
+    if (window.ResizeObserver) new ResizeObserver(pxResize).observe(pxCanvas.parentElement);
+    else window.addEventListener('resize', pxResize);
+
+    function pxNearest(cx, cy) {
+      const r = pxCanvas.getBoundingClientRect();
+      if (!r.width) return -1;
+      const x = (cx - r.left) / r.width, y = (cy - r.top) / r.height, L = getLayout(getActiveDevice());
+      let best = -1, bd = 0.045;
+      for (let i = 0; i < L.nodes.length; i++) {
+        const d = Math.hypot(L.nodes[i].x - x, L.nodes[i].y - y);
+        if (d < bd) { bd = d; best = i; }
+      }
+      return best;
+    }
+    pxCanvas.addEventListener('pointerdown', e => {
+      e.preventDefault();
+      pxCanvas.setPointerCapture(e.pointerId);
+      const i = pxNearest(e.clientX, e.clientY);
+      if (i < 0) return;
+      if (PX.tool !== 'eyedropper') pxSnapshot();
+      PX.drawing = true; PX.hover = i;
+      pxApply(i, true);
+    });
+    pxCanvas.addEventListener('pointermove', e => {
+      const i = pxNearest(e.clientX, e.clientY);
+      PX.hover = i;
+      if (i >= 0) {
+        const dev = getActiveDevice(), n = getLayout(dev).nodes[i], D = getPixelData(dev);
+        $px('pxHover').textContent = `LED #${i} (${n.g}) • ${!D.mask[i] ? 'OFF' : (D.paint[i] || 'live effect')}`;
+        if (PX.drawing && PX.tool !== 'eyedropper') pxApply(i, false);
+      }
+    });
+    const pxStop = () => { if (PX.drawing) { PX.drawing = false; pxSave(true); } };
+    pxCanvas.addEventListener('pointerup', pxStop);
+    pxCanvas.addEventListener('pointercancel', pxStop);
+    pxCanvas.addEventListener('pointerleave', () => { PX.hover = -1; });
+
+    function renderPixelPad(t) {
+      const w = pxCanvas.width, h = pxCanvas.height;
+      if (!w || !h) return;
+      const dev = getActiveDevice(), L = getLayout(dev), D = getPixelData(dev), fc = frameColors(dev, t);
+      pxCtx.fillStyle = '#07080d'; pxCtx.fillRect(0, 0, w, h);
+      const rad = Math.max(3, w * 0.0105);
+      const hov = PX.hover >= 0 ? new Set(pxHits(L, PX.hover)) : null;
+      for (let i = 0; i < L.nodes.length; i++) {
+        const n = L.nodes[i], px = n.x * w, py = n.y * h, off = !D.mask[i];
+        pxCtx.beginPath(); pxCtx.arc(px, py, n.g === 'tunnel' ? rad * 0.7 : rad, 0, 6.2832);
+        pxCtx.fillStyle = off ? 'rgba(22,25,34,0.9)' : (D.paint[i] || `rgb(${Math.max(26, fc[i * 3])},${Math.max(30, fc[i * 3 + 1])},${Math.max(40, fc[i * 3 + 2])})`);
+        pxCtx.fill();
+        if (off) {
+          const d = rad * 0.55;
+          pxCtx.strokeStyle = 'rgba(244,63,94,0.7)'; pxCtx.lineWidth = 1.1; pxCtx.beginPath();
+          pxCtx.moveTo(px - d, py - d); pxCtx.lineTo(px + d, py + d); pxCtx.moveTo(px + d, py - d); pxCtx.lineTo(px - d, py + d); pxCtx.stroke();
+        } else if (D.paint[i]) { pxCtx.strokeStyle = 'rgba(255,255,255,0.55)'; pxCtx.lineWidth = 1; pxCtx.stroke(); }
+        if (hov && hov.has(i)) { pxCtx.strokeStyle = '#22d3ee'; pxCtx.lineWidth = 1.8; pxCtx.beginPath(); pxCtx.arc(px, py, rad + 2.2, 0, 6.2832); pxCtx.stroke(); }
+      }
+    }
+
+    // ---------- export / send ----------
+    function pxPayload() {
+      const dev = getActiveDevice(), L = getLayout(dev), D = getPixelData(dev), segs = {};
+      L.nodes.forEach((n, i) => {
+        const s = segs[n.z] || (segs[n.z] = { start: i, i: [] });
+        if (!D.mask[i]) s.i.push(i - s.start, [0, 0, 0]);
+        else if (D.paint[i]) s.i.push(i - s.start, hexToRgb(D.paint[i]));
+      });
+      return { on: state.masterOn, bri: state.masterBri, seg: Object.keys(segs).map(z => ({ id: Number(z), i: segs[z].i })) };
+    }
+    function pxCopyJson() {
+      const p = pxPayload(), n = p.seg.reduce((a, s) => a + s.i.length / 2, 0);
+      showToast(safeCopyText(JSON.stringify(p)) ? `Copied pixel JSON (${n} custom LEDs)` : 'Copy failed');
+    }
+    async function pxSendToWled() {
+      const ip = (getActiveDevice().ip || '').trim();
+      if (!ip) return showToast('Add the WLED IP on the Hardware page first');
+      try {
+        await fetch(`http://${ip}/json/state`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(pxPayload()) });
+        showToast('Sent drawing to lights');
+      } catch (e) { showToast('Could not reach the lights'); }
+    }
+
+    // =========================================================================
+    function updateConnectionStatusUI(isConnected, ipValue) {
+      const hBadge = document.getElementById('headerConnBadge');
+      const hDot = document.getElementById('headerConnDot');
+      const hTxt = document.getElementById('headerConnText');
+      const hwBadge = document.getElementById('hwStatusBadge');
+
+      if (isConnected && ipValue) {
+        hBadge.className = 'inline-flex items-center gap-1.5 text-[11px] font-mono text-emerald-400';
+        hDot.className = 'w-2 h-2 rounded-full bg-emerald-400';
+        hTxt.textContent = `Connected (${ipValue})`;
+        hwBadge.className = 'px-2.5 py-1 rounded-lg text-[11px] font-mono bg-emerald-500/15 text-emerald-300 border border-emerald-500/30';
+        hwBadge.textContent = `Connected · ${ipValue}`;
+      } else if (ipValue) {
+        hBadge.className = 'inline-flex items-center gap-1.5 text-[11px] font-mono text-amber-300';
+        hDot.className = 'w-2 h-2 rounded-full bg-amber-400';
+        hTxt.textContent = `Offline / Sim Mode (${ipValue})`;
+        hwBadge.className = 'px-2.5 py-1 rounded-lg text-[11px] font-mono bg-amber-500/15 text-amber-300 border border-amber-500/30';
+        hwBadge.textContent = 'Offline / Unreachable';
+      } else {
+        hBadge.className = 'inline-flex items-center gap-1.5 text-[11px] font-mono text-amber-300';
+        hDot.className = 'w-2 h-2 rounded-full bg-amber-400';
+        hTxt.textContent = 'Offline / Sim Mode';
+        hwBadge.className = 'px-2.5 py-1 rounded-lg text-[11px] font-mono bg-amber-500/15 text-amber-300 border border-amber-500/30';
+        hwBadge.textContent = 'No IP Configured';
+      }
+    }
+
+    function saveDeviceIp() {
+      const dev = getActiveDevice();
+      const rawIp = (document.getElementById('hwIpInput').value || '').trim();
+      dev.ip = rawIp;
+      safeStorageSet('rgb_studio_devices_v2', devices);
+
+      if (!rawIp) {
+        state.connected = false;
+        state.autoSync = false;
+        document.getElementById('autoSyncToggle').checked = false;
+        updateConnectionStatusUI(false, '');
+        showToast('Cleared IP address — running in Offline / Sim Mode');
+      } else {
+        updateConnectionStatusUI(state.connected, rawIp);
+        showToast(`Saved IP "${rawIp}" to ${dev.name}`);
+      }
+    }
+
+    function setAutoSync(enabled) {
+      const dev = getActiveDevice();
+      const ipVal = (document.getElementById('hwIpInput').value || dev.ip || '').trim();
+      if (enabled && !ipVal) {
+        document.getElementById('autoSyncToggle').checked = false;
+        state.autoSync = false;
+        showToast('Enter & save a WLED IP address before enabling Auto-Sync');
+        return;
+      }
+      state.autoSync = enabled;
+    }
+
+    async function testWledConnection() {
+      const dev = getActiveDevice();
+      const ipVal = (document.getElementById('hwIpInput').value || '').trim();
+
+      if (!ipVal) {
+        state.connected = false;
+        updateConnectionStatusUI(false, '');
+        showToast('No IP entered yet — enter your GLEDOPTO IP once paired');
+        return;
+      }
+
+      // Strip accidental http:// prefix if user pasted full URL
+      const sanitizedHost = ipVal.replace(/^https?:\/\//i, '').replace(/\/+$/, '');
+      document.getElementById('hwIpInput').value = sanitizedHost;
+      dev.ip = sanitizedHost;
+
+      const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      const timer = ctrl ? setTimeout(() => ctrl.abort(), 2000) : null;
+
+      try {
+        const res = await fetch(`http://${sanitizedHost}/json/state`, {
+          method: 'GET',
+          signal: ctrl ? ctrl.signal : undefined
+        });
+        if (timer) clearTimeout(timer);
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+
+        state.connected = true;
+        updateConnectionStatusUI(true, sanitizedHost);
+        await pushToWled();
+        showToast(`Connected to WLED at ${sanitizedHost}`);
+      } catch (err) {
+        if (timer) clearTimeout(timer);
+        state.connected = false;
+        updateConnectionStatusUI(false, sanitizedHost);
+        showToast(`Controller at ${sanitizedHost} offline — staying in Sim Mode`);
+      }
+    }
+
+    function triggerTactileBtn(btnNum) {
+      if (btnNum === 1) {
+        toggleMasterPower();
+      } else if (btnNum === 2) {
+        state.sceneIndex = (state.sceneIndex + 1) % CURATED_SCENES.length;
+        applySceneObject(CURATED_SCENES[state.sceneIndex].id);
+      } else if (btnNum === 3) {
+        const steps = [90, 180, 255];
+        const next = steps.find(s => s > state.masterBri) || steps[0];
+        setMasterBri(next);
+        showToast(`Brightness stepped to ${Math.round((next / 255) * 100)}%`);
+      } else if (btnNum === 4) {
+        applySceneObject('candle');
+        showToast('Btn 4: Activated Night Mode (Candlelight Breathe)');
+      }
+    }
+
+    const _hexCache = new Map();
+    function hexToRgb(hex) {
+      const key = hex || '#ffffff';
+      let v = _hexCache.get(key);
+      if (v) return v;
+      const c = key.replace('#', '');
+      v = [parseInt(c.substring(0, 2), 16) || 0, parseInt(c.substring(2, 4), 16) || 0, parseInt(c.substring(4, 6), 16) || 0];
+      _hexCache.set(key, v);
+      return v;
+    }
+
+    function buildWledJsonPayload() {
+      const dev = getActiveDevice();
+      const fxObj = FX_MODES.find(m => m.name === state.fx) || FX_MODES[0];
+      const rgbCols = state.colors.map(hexToRgb);
+
+      return {
+        on: state.masterOn,
+        bri: state.masterBri,
+        seg: dev.segments.map((seg, idx) => ({
+          id: idx,
+          on: seg.on,
+          bri: seg.bri,
+          fx: fxObj.wledId,
+          sx: state.speed,
+          ix: state.intensity,
+          col: idx === 0 ? rgbCols : [rgbCols[1], rgbCols[2], rgbCols[0]]
+        }))
+      };
+    }
+
+    async function pushToWled() {
+      const dev = getActiveDevice();
+      const ipVal = (dev.ip || '').trim();
+      if (!state.connected || !ipVal) return;
+
+      try {
+        await fetch(`http://${ipVal}/json/state`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(buildWledJsonPayload())
+        });
+      } catch (e) {
+        state.connected = false;
+        updateConnectionStatusUI(false, ipVal);
+      }
+    }
+
+    function copyWledJson() {
+      const jsonStr = JSON.stringify(buildWledJsonPayload(), null, 2);
+      const ok = safeCopyText(jsonStr);
+      showToast(ok ? 'Copied WLED JSON Payload to Clipboard' : 'JSON ready in Export Config Backup');
+    }
+
+    function downloadWledJson() {
+      try {
+        const dev = getActiveDevice();
+        const jsonStr = JSON.stringify({
+          installation: dev.name,
+          totalPixels: dev.totalPixels,
+          ampLimit: dev.ampLimit,
+          wledState: buildWledJsonPayload()
+        }, null, 2);
+        const blob = new Blob([jsonStr], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `${dev.id}_wled_config.json`;
+        a.click();
+        URL.revokeObjectURL(url);
+        showToast(`Exported ${dev.id}_wled_config.json`);
+      } catch (e) {
+        showToast('Export blocked in sandboxed preview');
+      }
+    }
+
+    // =========================================================================
+    // 11. MULTI-TOPOLOGY 60FPS CANVAS ENGINE (FUR, HYBRID & LINEAR STRIP)
+    // =========================================================================
+    const mainCanvas = document.getElementById('mainSculptureCanvas');
+    const mainCtx = mainCanvas.getContext('2d');
+
+    const FUR_FIBERS = [];
+    for (let i = 0; i < 1650; i++) {
+      const rx = ((Math.sin(i * 12.9898) * 43758.5453) % 1 + 1) % 1;
+      const ry = ((Math.sin(i * 78.233) * 29413.1234) % 1 + 1) % 1;
+      const rLen = ((Math.sin(i * 45.164) * 19283.4321) % 1 + 1) % 1;
+      const rCurl = ((Math.sin(i * 91.712) * 51823.9876) % 1 + 1) % 1;
+      FUR_FIBERS.push({
+        nx: rx,
+        ny: ry,
+        len: 0.036 + rLen * 0.042,
+        curl: (rCurl - 0.5) * 0.7,
+        sheen: 0.72 + rLen * 0.28
+      });
+    }
+
+    function resizeMainCanvas() {
+      const rect = mainCanvas.parentElement.getBoundingClientRect();
+      if (!rect.width) return;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      mainCanvas.width = Math.max(300, Math.floor(rect.width * dpr));
+      mainCanvas.height = Math.max(300, Math.floor(rect.height * dpr));
+    }
+    window.addEventListener('resize', resizeMainCanvas);
+
+    function lerpColor(a, b, t) {
+      return [
+        Math.round(a[0] + (b[0] - a[0]) * t),
+        Math.round(a[1] + (b[1] - a[1]) * t),
+        Math.round(a[2] + (b[2] - a[2]) * t)
+      ];
+    }
+
+    function evaluatePixelColor(dev, nx, ny, timeSec, zoneIdx = 0) {
+      const seg = dev.segments[zoneIdx] || dev.segments[0];
+      if (!state.masterOn || state.masterBri === 0 || !seg || !seg.on || seg.bri === 0) {
+        return [12, 15, 22];
+      }
+
+      const c0 = hexToRgb(state.colors[0]);
+      const c1 = hexToRgb(state.colors[1]);
+      const c2 = hexToRgb(state.colors[2]);
+      const pal = zoneIdx === 0 ? [c0, c1, c2] : [c1, c2, c0];
+
+      const baseSpd = 0.25 + (state.speed / 255) * 2.3;
+      const t = state.direction === 'reverse' ? -timeSec * baseSpd : timeSec * baseSpd;
+      const freq = (2.2 + (state.intensity / 255) * 5.8) * state.density;
+      let u = 0.5;
+
+      switch (state.fx) {
+        case 'Solid Wash':          u = 0.15; break;
+        case 'Candlelight Breathe': u = 0.5 + 0.45 * Math.sin(t * 1.3 + nx * 1.2); break;
+        case 'Silk Swirl':          u = 0.5 + 0.5 * Math.sin(nx * freq + Math.cos(ny * freq * 0.85 + t) + t * 0.8); break;
+        case 'Fur Wave':            u = 0.5 + 0.5 * Math.sin((nx * 0.7 + ny * 0.7) * freq - t * 1.4); break;
+        case 'Aurora Drift':        u = 0.5 + 0.5 * Math.sin(nx * freq * 1.2 + Math.sin(ny * 2.5 - t * 0.9) * 1.4 + t * 0.6); break;
+        case 'Plasma Cloud':        u = 0.5 + 0.25 * Math.sin(nx * freq + t) + 0.25 * Math.cos(ny * freq - t * 0.9); break;
+        case 'Ember Sparkle': {
+          const spk = Math.sin(nx * 37.0 + t * 2.4) * Math.cos(ny * 41.0 - t * 2.1);
+          u = spk > 0.48 ? 0.96 : 0.22 + 0.18 * Math.sin(t + nx * 4);
+          break;
+        }
+        case 'Palette Cycle':       u = ((t * 0.18) % 1 + 1) % 1; break;
+        case 'Diagonal Sweep':      u = (((nx + ny) * 0.5 * (freq * 0.35) - t * 0.35) % 1 + 1) % 1; break;
+        case 'Radial Bloom': {
+          const dist = Math.hypot(nx - 0.5, ny - 0.5) * 2;
+          u = 0.5 + 0.5 * Math.sin(dist * freq - t * 1.8);
+          break;
+        }
+      }
+
+      let zoneBri = seg.bri;
+      if (state.audio.micActive || state.audio.simActive) {
+        if (zoneIdx === 0) {
+          u = Math.min(1, u + state.audio.mid * 0.25);
+          zoneBri = Math.min(255, zoneBri * (0.55 + state.audio.bass * state.audio.bassReactivity * 0.75));
+        } else {
+          u = Math.min(1, u + state.audio.treble * 0.4);
+          zoneBri = Math.min(255, zoneBri * (0.5 + state.audio.treble * state.audio.trebleReactivity * 0.8));
+        }
+      }
+
+      u = Math.max(0, Math.min(1, u));
+      const base = u < 0.5 ? lerpColor(pal[0], pal[1], u * 2) : lerpColor(pal[1], pal[2], (u - 0.5) * 2);
+      const scale = (state.masterBri / 255) * (zoneBri / 255);
+
+      return [
+        Math.round(base[0] * scale),
+        Math.round(base[1] * scale),
+        Math.round(base[2] * scale)
+      ];
+    }
+
+    function renderDeviceCanvas(ctx, w, h, dev, timeSec, showNodes = false) {
+      const cx = w * 0.5;
+      const cy = h * 0.5;
+
+      const bgGrad = ctx.createRadialGradient(cx, cy, w * 0.08, cx, cy, w * 0.78);
+      bgGrad.addColorStop(0, '#131722');
+      bgGrad.addColorStop(1, '#06070a');
+      ctx.fillStyle = bgGrad;
+      ctx.fillRect(0, 0, w, h);
+
+      // DUAL-BAR LINEAR DESK & MONITOR STRIP RENDERER
+      if (dev.type === 'desk') {
+        const stripW = w * 0.78;
+        const stripX = (w - stripW) * 0.5;
+        const monitorY = h * 0.34;
+        const deskY = h * 0.68;
+
+        const dL = getLayout(dev), dfc = frameColors(dev, timeSec), dov = PX.overlayActive;
+        let [mr, mg, mb] = evaluatePixelColor(dev, 0.5, 0.3, timeSec, 1);
+        if (dov) {
+          let sr = 0, sg = 0, sb = 0, cnt = dL.nodes.length - dL.monStart;
+          for (let i = dL.monStart; i < dL.nodes.length; i++) { sr += dfc[i * 3]; sg += dfc[i * 3 + 1]; sb += dfc[i * 3 + 2]; }
+          [mr, mg, mb] = [(sr / cnt) | 0, (sg / cnt) | 0, (sb / cnt) | 0];
+        }
+        ctx.save();
+        ctx.shadowColor = `rgba(${mr}, ${mg}, ${mb}, 0.95)`;
+        ctx.shadowBlur = w * 0.14;
+        ctx.fillStyle = '#181c28';
+        ctx.strokeStyle = `rgba(${mr}, ${mg}, ${mb}, 0.85)`;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.roundRect(cx - stripW * 0.34, monitorY - h * 0.14, stripW * 0.68, h * 0.28, 10);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+
+        const leds = dov ? 120 : 48;
+        ctx.globalCompositeOperation = 'lighter';
+        for (let i = 0; i < leds; i++) {
+          const nx = i / (leds - 1);
+          const lx = stripX + nx * stripW;
+          const [dr, dg, db] = dov ? [dfc[i * 3], dfc[i * 3 + 1], dfc[i * 3 + 2]] : evaluatePixelColor(dev, nx, 0.7, timeSec, 0);
+          const rad = (stripW / leds) * 3.2;
+          const g = ctx.createRadialGradient(lx, deskY, 0, lx, deskY, rad);
+          g.addColorStop(0, `rgba(${dr}, ${dg}, ${db}, 0.75)`);
+          g.addColorStop(1, 'rgba(0,0,0,0)');
+          ctx.fillStyle = g;
+          ctx.beginPath();
+          ctx.arc(lx, deskY, rad, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.globalCompositeOperation = 'source-over';
+        return;
+      }
+
+      // FAUX FUR & INFINITY PORTAL RENDERER
+      const boxSize = Math.min(w, h) * 0.68;
+      const boxX = cx - boxSize * 0.5;
+      const boxY = cy - boxSize * 0.5;
+      const isHybrid = dev.type === 'hybrid';
+      const haloZoneIdx = isHybrid ? 0 : 1;
+
+      const haloTop = evaluatePixelColor(dev, 0.5, 0.05, timeSec, haloZoneIdx);
+      const haloBot = evaluatePixelColor(dev, 0.5, 0.95, timeSec, haloZoneIdx);
+      if (haloLit(dev) && haloTop[0] + haloTop[1] + haloTop[2] + haloBot[0] > 24) {
+        ctx.save();
+        ctx.shadowColor = `rgba(${haloTop[0]}, ${haloTop[1]}, ${haloTop[2]}, 0.9)`;
+        ctx.shadowBlur = boxSize * 0.2;
+        const haloGrad = ctx.createLinearGradient(boxX, boxY, boxX + boxSize, boxY + boxSize);
+        haloGrad.addColorStop(0, `rgba(${haloTop[0]}, ${haloTop[1]}, ${haloTop[2]}, 0.45)`);
+        haloGrad.addColorStop(1, `rgba(${haloBot[0]}, ${haloBot[1]}, ${haloBot[2]}, 0.45)`);
+        ctx.fillStyle = haloGrad;
+        ctx.beginPath();
+        ctx.roundRect(boxX - 5, boxY - 5, boxSize + 10, boxSize + 10, 18);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      const L = getLayout(dev), D = getPixelData(dev), fc = frameColors(dev, timeSec), ov = PX.overlayActive;
+      const cellW = boxSize / L.cols;
+      if (ov && L.haloStart >= 0) {
+        ctx.globalCompositeOperation = 'lighter';
+        const hr = cellW * 2.4;
+        for (let i = L.haloStart; i < L.haloEnd; i++) {
+          const r = fc[i * 3], g = fc[i * 3 + 1], b = fc[i * 3 + 2];
+          if (r + g + b < 20) continue;
+          const nd = L.nodes[i];
+          ctx.drawImage(glowSprite(r, g, b), boxX + nd.bx * boxSize - hr, boxY + nd.by * boxSize - hr, hr * 2, hr * 2);
+        }
+        ctx.globalCompositeOperation = 'source-over';
+      }
+
+      ctx.save();
+      ctx.shadowColor = 'rgba(0, 0, 0, 0.88)';
+      ctx.shadowBlur = 22;
+      ctx.fillStyle = '#161922';
+      ctx.beginPath();
+      ctx.roundRect(boxX, boxY, boxSize, boxSize, 14);
+      ctx.fill();
+      ctx.restore();
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.roundRect(boxX - 6, boxY - 6, boxSize + 12, boxSize + 12, 20);
+      ctx.clip();
+
+      const mirrorR = boxSize * (250 / 450) * 0.5;
+      const glowR = cellW * 1.65;
+
+      ctx.globalCompositeOperation = 'lighter';
+      for (let i = 0; i < L.matrixCount; i++) {
+        const lr = fc[i * 3], lg = fc[i * 3 + 1], lb = fc[i * 3 + 2];
+        if (lr + lg + lb < 20) continue;
+        const nd = L.nodes[i];
+        ctx.drawImage(glowSprite(lr, lg, lb), boxX + nd.bx * boxSize - glowR, boxY + nd.by * boxSize - glowR, glowR * 2, glowR * 2);
+      }
+      ctx.globalCompositeOperation = 'source-over';
+
+      if (showNodes) {
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
+        for (let i = 0; i < L.matrixCount; i++) {
+          if (ov && !D.mask[i]) continue;
+          const nd = L.nodes[i];
+          ctx.beginPath();
+          ctx.arc(boxX + nd.bx * boxSize, boxY + nd.by * boxSize, Math.max(1.1, cellW * 0.14), 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      const fiberStep = w < 360 ? 2 : 1;
+      ctx.lineCap = 'round';
+      for (let i = 0; i < FUR_FIBERS.length; i += fiberStep) {
+        const f = FUR_FIBERS[i];
+        const sx = boxX - 4 + f.nx * (boxSize + 8);
+        const sy = boxY - 4 + f.ny * (boxSize + 8);
+        if (isHybrid && Math.hypot(sx - cx, sy - cy) < mirrorR * 0.98) continue;
+
+        let fr, fg, fb;
+        const ci = L.cell[Math.min(L.rows - 1, (f.ny * L.rows) | 0) * L.cols + Math.min(L.cols - 1, (f.nx * L.cols) | 0)];
+        if (ov && ci >= 0 && (!D.mask[ci] || D.paint[ci])) { fr = fc[ci * 3]; fg = fc[ci * 3 + 1]; fb = fc[ci * 3 + 2]; }
+        else [fr, fg, fb] = evaluatePixelColor(dev, f.nx, f.ny, timeSec, 0);
+        const baseWool = 34 * f.sheen;
+        const rCol = Math.min(255, Math.round(baseWool + fr * 0.9));
+        const gCol = Math.min(255, Math.round(baseWool + fg * 0.9));
+        const bCol = Math.min(255, Math.round(baseWool + fb * 0.9));
+
+        const sLen = boxSize * f.len;
+        ctx.strokeStyle = `rgba(${rCol}, ${gCol}, ${bCol}, ${showNodes ? 0.25 : 0.52})`;
+        ctx.lineWidth = Math.max(1.1, boxSize * 0.004);
+        ctx.beginPath();
+        ctx.moveTo(sx, sy);
+        ctx.lineTo(sx + Math.sin(f.curl) * sLen * 0.55, sy + sLen);
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      if (isHybrid) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(cx, cy, mirrorR + 4, 0, Math.PI * 2);
+        ctx.fillStyle = '#090a0f';
+        ctx.fill();
+        ctx.strokeStyle = '#272d3d';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.arc(cx, cy, mirrorR, 0, Math.PI * 2);
+        ctx.clip();
+
+        ctx.fillStyle = '#040508';
+        ctx.fillRect(cx - mirrorR, cy - mirrorR, mirrorR * 2, mirrorR * 2);
+
+        const layers = 9;
+        const ringLeds = 28;
+        for (let l = layers - 1; l >= 0; l--) {
+          const depth = Math.pow(0.83, l);
+          const rRing = mirrorR * 0.9 * depth;
+          const fade = Math.pow(0.84, l);
+          const dotR = Math.max(1.0, boxSize * 0.008 * depth);
+
+          for (let k = 0; k < ringLeds; k++) {
+            const ang = (k / ringLeds) * Math.PI * 2 + l * 0.08 - timeSec * 0.7;
+            const lx = cx + Math.cos(ang) * rRing;
+            const ly = cy + Math.sin(ang) * rRing;
+            let pr, pg, pb;
+            if (ov && L.tunnelCount) {
+              const ti = L.tunnelStart + Math.floor((k / ringLeds) * L.tunnelCount);
+              if (!D.mask[ti]) continue;
+              pr = fc[ti * 3]; pg = fc[ti * 3 + 1]; pb = fc[ti * 3 + 2];
+            } else [pr, pg, pb] = evaluatePixelColor(dev, 0.5 + 0.5 * Math.cos(ang), 0.5 + 0.5 * Math.sin(ang), timeSec, 1);
+
+            ctx.fillStyle = `rgba(${pr}, ${pg}, ${pb}, ${fade})`;
+            ctx.beginPath();
+            ctx.arc(lx, ly, dotR, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+        ctx.restore();
+      }
+    }
+
+    let lastFpsTick = performance.now();
+    let frames = 0;
+
+    let lastDrawMs = 0;
+    const FRAME_MS = 1000 / 30;
+
+    function animationLoop(nowMs) {
+      if (nowMs - lastDrawMs < FRAME_MS - 2) { requestAnimationFrame(animationLoop); return; }
+      lastDrawMs = nowMs;
+      const timeSec = nowMs * 0.001;
+      sampleAudioAndDrawFft(timeSec);
+
+      if (state.view === 'hub') {
+        document.querySelectorAll('canvas[data-hub-canvas]').forEach(c => {
+          const devId = c.getAttribute('data-hub-canvas');
+          const dev = devices.find(d => d.id === devId);
+          if (!dev) return;
+          const rect = c.getBoundingClientRect();
+          if (rect.width > 0 && (c.width !== Math.floor(rect.width) || c.height !== Math.floor(rect.height))) {
+            c.width = Math.floor(rect.width);
+            c.height = Math.floor(rect.height);
+          }
+          if (c.width && c.height) {
+            renderDeviceCanvas(c.getContext('2d'), c.width, c.height, dev, timeSec, false);
+          }
+        });
+      } else {
+        const dev = getActiveDevice();
+        frames++;
+        if (nowMs - lastFpsTick >= 1000) {
+          document.getElementById('previewFpsPill').textContent = `${frameCounterSafe(frames)} FPS · ${dev.totalPixels} PX`;
+          frames = 0;
+          lastFpsTick = nowMs;
+        }
+        if (mainCanvas.width && mainCanvas.height) {
+          renderDeviceCanvas(mainCtx, mainCanvas.width, mainCanvas.height, dev, timeSec, state.showLedOverlay);
+        }
+        if (state.activePage === 'pixel') renderPixelPad(timeSec);
+      }
+
+      requestAnimationFrame(animationLoop);
+    }
+
+    function frameCounterSafe(f) {
+      return Math.min(120, Math.max(1, f));
+    }
+
+    // =========================================================================
+    // 12. BOOTSTRAP ON LOAD
+    // =========================================================================
+    window.addEventListener('DOMContentLoaded', () => {
+      openHubView();
+      requestAnimationFrame(animationLoop);
+    });
+  </script>
+
+  <script>
+    // Upgrade layer: visual mode toggle, pointer glow, nav a11y (no app logic touched)
+    (function () {
+      const root = document.documentElement, btn = document.getElementById('tripToggleBtn');
+      let stored = null;
+      try { stored = localStorage.getItem('rgbstudio.calm'); } catch (e) {}
+      let calm = stored === null ? matchMedia('(prefers-reduced-motion: reduce)').matches : stored === '1';
+      const apply = () => {
+        root.classList.toggle('calm', calm);
+        btn.setAttribute('aria-pressed', String(!calm));
+        btn.lastElementChild.textContent = calm ? 'Trip: Off' : 'Trip: On';
+      };
+      btn.addEventListener('click', () => {
+        calm = !calm;
+        try { localStorage.setItem('rgbstudio.calm', calm ? '1' : '0'); } catch (e) {}
+        apply();
+      });
+      apply();
+      addEventListener('pointermove', e => {
+        root.style.setProperty('--mx', e.clientX + 'px');
+        root.style.setProperty('--my', e.clientY + 'px');
+      }, { passive: true });
+      const sp = window.switchPage;
+      if (typeof sp === 'function') {
+        window.switchPage = function (k) {
+          const r = sp.apply(this, arguments);
+          document.querySelectorAll('.nav-btn').forEach(b => b.setAttribute('aria-current', b.dataset.nav === k ? 'page' : 'false'));
+          return r;
+        };
+      }
+    })();
+  </script>
+</body>
+</html>
